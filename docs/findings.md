@@ -120,21 +120,25 @@ Evidence: `assets/c_real_text/training/<training config>/log.csv`. The three 300
 
 ### Method (c) loses digits; method (d) does not
 
-This tests the possible reason given in the method (d) entry. About 14% of the test characters are digits; the training set has none (entry of 2026-11-14). Each ground-truth character was counted as read or not, separately for digits and letters:
+This tests the possible reason given in the method (d) entry. About 14% of the test characters are digits; the training set has none (entry of 2026-11-14). The ground truth and the prediction were matched character by character, and recall, precision and F1 were computed separately for digits and letters. The table gives F1:
 
 | Test steps | Characters | (a) frozen | (c) feature | (c) text | (d) text |
 |---|---|---|---|---|---|
-| 0 to 4 | digits | 1.000 | 0.843 | 0.759 | 0.999 |
-| 0 to 4 | letters | 0.988 | 0.989 | 0.998 | 0.988 |
-| 5 to 14 | digits | 0.210 | 0.196 | 0.241 | 0.993 |
-| 5 to 14 | letters | 0.269 | 0.950 | 0.968 | 0.958 |
-| 15 to 19 | digits | 0.225 | 0.023 | 0.034 | 0.851 |
-| 15 to 19 | letters | 0.043 | 0.672 | 0.765 | 0.752 |
+| 0 to 4 | digits | 1.000 | 0.915 | 0.863 | 0.999 |
+| 0 to 4 | letters | 0.988 | 0.977 | 0.979 | 0.988 |
+| 5 to 14 | digits | 0.266 | 0.328 | 0.389 | 0.977 |
+| 5 to 14 | letters | 0.238 | 0.895 | 0.914 | 0.960 |
+| 15 to 19 | digits | 0.172 | 0.045 | 0.065 | 0.763 |
+| 15 to 19 | letters | 0.053 | 0.650 | 0.717 | 0.771 |
 
 What the table shows:
 
-- Both versions of method (c) almost stop reading digits under blur, and even on nearly sharp photographs (steps 0 to 4) they read fewer digits than the frozen model. The text loss loses more digits there than feature distillation (0.759 against 0.843).
-- On letters, method (c) with the text loss is as good as method (d) or better (0.968 against 0.958 at steps 5 to 14, 0.765 against 0.752 at steps 15 to 19). Almost all of the test gap between (c) and (d) comes from digits.
+- Both versions of method (c) almost stop reading digits under blur (digit recall 0.20 to 0.24 at steps 5 to 14, 0.02 to 0.03 at steps 15 to 19, against 0.99 and 0.85 for (d)), and even on nearly sharp photographs (steps 0 to 4) they read fewer digits than the frozen model (recall 0.84 and 0.76 against 1.00).
+- They write letters where the digits are: at steps 5 to 14, 76% of the wrong letters written by (c) with the text loss stand where the ground truth has only digits (67% with feature distillation, 2% for (d)). This also lowers their letter precision (0.87 against 0.96 for (d)), so (d) is ahead on letters as well.
+- On the letters of the ground truth alone (recall), (c) with the text loss matches (d): 0.968 against 0.958 at steps 5 to 14, 0.765 against 0.752 at steps 15 to 19. So almost all of the test gap between (c) and (d) comes from the digits: missed, or replaced by letters.
 - Method (d) changes only the image (136 filter parameters) and leaves the VLM as it is, so it reads digits as well as letters. The adapted encoder of method (c) learns what the training characters look like and does not carry over to characters it never saw.
+- The digit F1 of the frozen model at steps 15 to 19 (0.172) is chance: there it writes coordinate-like strings such as `(181,187),(807,484)`, some of whose digits match the ground truth by chance. Recall alone rewards this (0.225), which is why F1 is reported.
 
-How it was counted: `python scripts/char_classes.py --groups 0-4,5-14,15-19 assets/results/baseline_a assets/results/c_real assets/results/c_real_text assets/results/d_text` (`src/eval/char_classes.py`). It reads `predictions.csv` of each result folder and removes whitespace from the ground truth and the prediction; a ground-truth character counts as read if it lies in a matching block of Python's `difflib.SequenceMatcher(None, truth, prediction, autojunk=False)`. This is a different measure from the character accuracy of the evaluation (edit distance), so the numbers are not directly comparable with the tables above.
+How it was counted: `python scripts/char_classes.py --groups 0-4,5-14,15-19 assets/results/baseline_a assets/results/c_real assets/results/c_real_text assets/results/d_text` (`src/eval/char_classes.py`). It reads `predictions.csv` of each result folder and removes whitespace from the ground truth and the prediction; a character is matched if it lies in a matching block of Python's `difflib.SequenceMatcher(None, truth, prediction, autojunk=False)`. Recall = matched ground-truth characters / ground-truth characters, precision = matched predicted characters / predicted characters (predicted characters that are not digits count as letters). These are different measures from the character accuracy of the evaluation (edit distance), so the numbers are not directly comparable with the tables above. Figure: `python scripts/plot_char_classes.py` (`assets/figures/char_classes.pdf`).
+
+Correction (same day): the first version of this entry reported recall only, and so stated that (c) with the text loss is as good as (d) on letters; with precision included, (d) is ahead on letters too.
