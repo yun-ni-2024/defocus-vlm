@@ -1,24 +1,30 @@
-"""Which characters a transcription got right, split into digits and letters.
+"""Letter and digit scores of transcriptions (the training set has no digits, the test set does).
 
-The evaluation's character accuracy (metrics.char_accuracy) is one number per image and cannot say
-which characters were missed. Here the ground truth and the prediction are matched character by
-character, so digits and letters can be compared (the training set has no digits, the test set does).
+Main measure: the evaluation's character accuracy (metrics.char_accuracy) split by class.
+The ground truth and the prediction, with whitespace removed, are aligned by edit distance; every
+edit is charged to one class: a substituted or deleted character to the class of the ground-truth
+character, an inserted character to its own class (an inserted character that is neither a letter
+nor a digit, e.g. punctuation, is charged to neither). Per image and class:
 
-A character is matched if it lies in a matching block of difflib.SequenceMatcher between the ground
-truth and the prediction, with whitespace removed from both (as in the evaluation). Per class:
+    accuracy = max(0, 1 - errors of the class / ground-truth characters of the class)
+
+Letter errors plus digit errors plus inserted punctuation equal the edit distance of the evaluation,
+and a digit read as a letter counts only against digits. Images without digits have no digit accuracy.
+
+Secondary measure: recall, precision and F1 per class, from difflib matching blocks:
 
     recall    = matched ground-truth characters / ground-truth characters
     precision = matched predicted characters / predicted characters
     F1        = 2 * recall * precision / (recall + precision)
 
 Recall alone can be raised by writing many characters of a class: under heavy blur the frozen VLM
-writes coordinate-like strings such as "(181,187),(807,484)", and some of those digits match the
-ground truth by chance. Precision falls in that case, so F1 is the measure to compare. Predicted
-characters that are not digits (letters and punctuation) count as letters. These measures differ
-from the edit-distance accuracy, so the numbers are not directly comparable with it.
+writes coordinate-like strings such as "(181,187),(807,484)", some of whose digits match by chance.
+Predicted characters that are not digits (letters and punctuation) count as letters.
 """
 import csv
 import difflib
+
+from rapidfuzz.distance import Levenshtein
 
 from src.eval.metrics import normalise
 
@@ -169,3 +175,57 @@ def scores(n):
         return None, precision, None
     f1 = 2 * recall * precision / (recall + precision) if recall + precision else 0.0
     return recall, precision, f1
+
+
+def class_accuracy(pred, truth):
+    """Character accuracy of one image, split into digits and letters.
+
+    Args:
+        pred: the model's transcription.
+        truth: the correct transcription.
+
+    Returns:
+        Dict {class: accuracy in [0, 1], or None when the ground truth has no character of the class}.
+    """
+    t, p = normalise(truth), normalise(pred)
+    errors = {cls: 0 for cls in CLASSES}
+    # one minimal alignment; each edit goes to the class of the character it concerns
+    for op in Levenshtein.editops(t, p):
+        c = p[op.dest_pos] if op.tag == "insert" else t[op.src_pos]
+        # inserted punctuation is neither a letter nor a digit (the ground truth has none)
+        if c.isalnum():
+            errors[char_class(c)] += 1
+    total = {cls: sum(char_class(c) == cls for c in t) for cls in CLASSES}
+    return {cls: max(0.0, 1.0 - errors[cls] / total[cls]) if total[cls] else None for cls in CLASSES}
+
+
+def accuracy_per_image(predictions_csv):
+    """Letter and digit accuracy of each image of an evaluation run.
+
+    Args:
+        predictions_csv: path to the predictions.csv of an evaluation run.
+
+    Returns:
+        List with one dict per image: {"step": int, "digits": float or None, "letters": float or None}.
+    """
+    with open(predictions_csv, encoding="utf-8", newline="") as f:
+        return [{"step": int(row["step"]), **class_accuracy(row["prediction"], row["truth"])}
+                for row in csv.DictReader(f)]
+
+
+def accuracy_per_step(images):
+    """Mean accuracy per step and class, as the evaluation averages its accuracy.
+
+    Args:
+        images: list from accuracy_per_image().
+
+    Returns:
+        Dict {(step, class): (mean accuracy, number of images with that class)}.
+    """
+    values = {}
+    for img in images:
+        for cls in CLASSES:
+            # images without characters of this class do not count for it
+            if img[cls] is not None:
+                values.setdefault((img["step"], cls), []).append(img[cls])
+    return {key: (sum(v) / len(v), len(v)) for key, v in values.items()}
