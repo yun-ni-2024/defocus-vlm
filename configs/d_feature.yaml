@@ -1,6 +1,9 @@
 # Method (d), VLM-feature loss: test photographs deconvolved by the Wiener filter trained by
 # configs/train_d_feature.yaml, with the radius estimated from each photograph, then read by frozen Qwen2-VL-2B.
 # Everything except `name` and `restore` is as in baseline_a.yaml.
+# Not evaluated: training lowered the validation accuracy (best at iteration 0, the ordinary Wiener
+# filter), so no checkpoint was chosen and assets/d_feature/params.json does not exist. Training records:
+# assets/d_feature/training/; reasoning: docs/d-loss-design.md.
 name: d_feature
 
 model:

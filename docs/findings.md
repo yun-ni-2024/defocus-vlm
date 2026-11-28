@@ -82,7 +82,7 @@ Rule: the checkpoint with the highest validation accuracy of the text-loss runs 
 
 Validation to test: method (d) 0.904 to 0.913, method (c) 0.885 to 0.802. A possible reason, not tested yet: the test set contains digits and the training set does not (entry of 2026-11-14); the adapted encoder of method (c) can learn what letters look like, the 136-parameter filter cannot.
 
-Evidence: `assets/d_text/training/<training config>/log.csv` for the text-loss runs; the pixel and feature runs and the audit table are in `runs/train_d_pixel_20261126-211036`, `runs/train_d_feature_20261126-202722`, `runs/train_d_feature_lr3e-3_20261126-215036` and `runs/audit_losses_20261126-230543.csv` under `DEFOCUS_ROOT` on the Runpod volume. The text-loss runs record commit `6e3b54b` with `dirty: true`; their code is that of commit `3485423` (checked by sha256). Reasoning and the full audit: `docs/d-loss-design.md`.
+Evidence: `assets/d_text/training/<training config>/log.csv` for the text-loss runs, `assets/d_pixel/training/train_d_pixel/` and `assets/d_feature/training/{train_d_feature,train_d_feature_lr3e-3}/` for the pixel and feature runs (copied from `runs/train_d_pixel_20261126-211036`, `runs/train_d_feature_20261126-202722`, `runs/train_d_feature_lr3e-3_20261126-215036` on the Runpod volume; commit `6e3b54b`, clean), and `assets/d_text/loss_audit.csv` for the audit table (from `runs/audit_losses_20261126-230543.csv`). The text-loss runs record commit `6e3b54b` with `dirty: true`; their code is that of commit `3485423` (checked by sha256). Reasoning and the full audit: `docs/d-loss-design.md`.
 
 ## 2026-11-27
 

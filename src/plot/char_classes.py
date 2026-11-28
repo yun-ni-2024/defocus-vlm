@@ -1,4 +1,4 @@
-"""Figure: letter and digit scores per blur step, one panel each, all methods.
+"""Figure: letter and digit scores per blur step, one panel each, for a list of methods.
 
 The training set has no digits and the test set does: the letters panel compares the methods, the
 digits panel shows which of them generalise to characters never seen in training. The default score
@@ -15,11 +15,8 @@ from src.eval.char_classes import accuracy_per_image, counts_per_image, scores
 from src.plot import style
 
 TITLES = {"letters": "Letters", "digits": "Digits (none in the training set)"}
-# short names for the labels at the line ends (the legend has the full names)
 YLABELS = {"accuracy": "Character accuracy", "f1": "F1 of characters read", "recall": "Characters read (recall)",
            "precision": "Characters written correctly (precision)"}
-SHORT = {"baseline_a": "(a)", "c_real": "(c) feature", "c_real_text": "(c) text", "d_text": "(d)",
-         "baseline_sharp": "sharp"}
 
 
 def score_with_ci(images, cls, metric, n_boot=1000, seed=0):
@@ -97,60 +94,97 @@ def spread_labels(ys, gap):
     return out
 
 
-def draw(results_dir, out_path, metric="accuracy"):
-    """Draw the two-panel figure and save it.
+def load_images(results_dir, names, metric="accuracy"):
+    """Per-image scores or counts of the methods that have results.
+
+    Args:
+        results_dir: folder with one result folder per method (assets/results/).
+        names: result folder names to load (methods and references).
+        metric: "accuracy" loads per-image accuracies, any other metric per-image counts.
+
+    Returns:
+        Dict {name: list from accuracy_per_image() or counts_per_image()}; names without results
+        are left out.
+    """
+    results_dir = pathlib.Path(results_dir)
+    per_image = accuracy_per_image if metric == "accuracy" else counts_per_image
+    return {n: per_image(results_dir / n / "predictions.csv")
+            for n in names if (results_dir / n / "predictions.csv").exists()}
+
+
+def draw_panel(ax, cls, images, names, metric="accuracy", band=True, label_gap=0.055):
+    """Draw one character class for several methods into an axis.
+
+    Args:
+        ax: matplotlib axis.
+        cls: "letters" or "digits".
+        images: dict from load_images().
+        names: methods and references to draw, in legend order (keys of style.METHODS or
+            style.REFERENCE); names missing from `images` are skipped.
+        metric: "accuracy", "f1", "recall" or "precision".
+        band: draw the bootstrap 95% interval of each method as a shaded band.
+        label_gap: smallest vertical distance between two line-end labels (axis units).
+
+    Returns:
+        None.
+    """
+    ends = {}
+    for name in names:
+        if name not in images:
+            continue
+        look = style.REFERENCE.get(name) or style.METHODS[name]
+        if metric == "accuracy":
+            steps, value, lo, hi = accuracy_with_ci(images[name], cls)
+        else:
+            steps, value, lo, hi = score_with_ci(images[name], cls, metric)
+        if name in style.REFERENCE:
+            # the ceiling: a thin dashed line, no interval, behind the methods
+            ax.plot(steps, value, color=look["color"], linestyle=look["linestyle"], linewidth=1.5,
+                    label=look["label"], zorder=1)
+        else:
+            if band:
+                ax.fill_between(steps, lo, hi, color=look["color"], alpha=0.12, linewidth=0, zorder=2)
+            ax.plot(steps, value, color=look["color"], linestyle=look["linestyle"], marker=look["marker"],
+                    label=look["label"], markeredgecolor="white", markeredgewidth=0.6, zorder=3)
+        ends[name] = (steps[-1], value[-1])
+    # names at the right end of the lines, moved apart where they would overlap
+    order = list(ends)
+    ys = spread_labels([ends[n][1] for n in order], gap=label_gap)
+    for n, y in zip(order, ys):
+        x_end, y_end = ends[n]
+        short = (style.REFERENCE.get(n) or style.METHODS[n])["short"]
+        ax.annotate(short, xy=(x_end, y_end), xytext=(x_end + 0.6, y), color=style.INK, fontsize=8.5,
+                    va="center", annotation_clip=False,
+                    arrowprops=dict(arrowstyle="-", color=style.GRID, linewidth=0.8, shrinkA=0, shrinkB=2))
+    ax.set_xlabel("Blur step (test set)")
+    ax.set_xlim(-0.5, 19.5)
+    ax.set_xticks(range(0, 20, 2))
+    ax.set_ylim(0, 1.03)
+
+
+def draw(results_dir, out_path, metric="accuracy", methods=None):
+    """Draw letters and digits side by side and save the figure.
 
     Args:
         results_dir: folder with one result folder per method (assets/results/).
         out_path: file to write; the suffix (.pdf, .png) picks the format.
         metric: "accuracy" (default), "f1", "recall" or "precision".
+        methods: result folder names to draw, default style.MAIN; the sharp reference is added.
 
     Returns:
         The output path.
     """
     style.apply()
-    results_dir = pathlib.Path(results_dir)
-    # per-image scores (accuracy) or counts (F1 and its parts) of every method that has results
-    series = {**style.REFERENCE, **style.METHODS}
-    per_image = accuracy_per_image if metric == "accuracy" else counts_per_image
-    images = {name: per_image(results_dir / name / "predictions.csv")
-              for name in series if (results_dir / name / "predictions.csv").exists()}
-
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
+    names = list(style.REFERENCE) + list(methods or style.MAIN)
+    images = load_images(results_dir, names, metric)
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True)
     for ax, cls in zip(axes, ("letters", "digits")):
-        ends = {}
-        for name, look in series.items():
-            if name not in images:
-                continue
-            if metric == "accuracy":
-                steps, rec, lo, hi = accuracy_with_ci(images[name], cls)
-            else:
-                steps, rec, lo, hi = score_with_ci(images[name], cls, metric)
-            if name in style.REFERENCE:
-                # the ceiling: a thin dashed line, no interval, behind the methods
-                ax.plot(steps, rec, color=look["color"], linestyle=look["linestyle"], linewidth=1.5,
-                        label=look["label"], zorder=1)
-            else:
-                ax.fill_between(steps, lo, hi, color=look["color"], alpha=0.15, linewidth=0, zorder=2)
-                ax.plot(steps, rec, color=look["color"], marker=look["marker"], label=look["label"],
-                        markeredgecolor="white", markeredgewidth=0.6, zorder=3)
-            ends[name] = rec[-1]
-        # names at the right end of the lines, moved apart where they would overlap
-        names = list(ends)
-        ys = spread_labels([ends[n] for n in names], gap=0.055)
-        for n, y in zip(names, ys):
-            ax.annotate(SHORT[n], xy=(steps[-1], ends[n]), xytext=(steps[-1] + 0.6, y),
-                        color=style.INK, fontsize=8.5, va="center", annotation_clip=False,
-                        arrowprops=dict(arrowstyle="-", color=style.GRID, linewidth=0.8, shrinkA=0, shrinkB=2))
+        draw_panel(ax, cls, images, names, metric)
         ax.set_title(TITLES[cls], loc="left", color=style.INK)
-        ax.set_xlabel("Blur step (test set)")
-        ax.set_xlim(-0.5, steps[-1] + 0.5)
-        ax.set_xticks(range(0, steps[-1] + 1, 2))
-        ax.set_ylim(0, 1.03)
     axes[0].set_ylabel(YLABELS[metric])
     # one legend for both panels, above them
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=len(labels), bbox_to_anchor=(0.5, 1.06), fontsize=9)
+    fig.legend(handles, labels, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.12), fontsize=9)
     fig.tight_layout(w_pad=4)
     out_path = pathlib.Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
