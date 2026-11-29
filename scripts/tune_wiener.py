@@ -13,6 +13,7 @@ def main():
     parser.add_argument("phase", choices=("smoke", "sweep", "confirm"))
     parser.add_argument("output", type=Path)
     parser.add_argument("--regularization", type=float, nargs="+")
+    parser.add_argument("--radius", choices=("estimated", "calibrated"), default="estimated")
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--model-path", type=Path)
     parser.add_argument("--include-baseline", action="store_true",
@@ -26,10 +27,12 @@ def main():
     if any(not 0 < value < float("inf") for value in values):
         parser.error("--regularization values must be finite and positive")
 
+    experiment = "b_wiener" if args.radius == "estimated" else "b_wiener_calibrated"
+    template = REPO / "configs" / f"{experiment}.yaml"
     args.output.mkdir(parents=True, exist_ok=True)
     for value in dict.fromkeys(values):
-        config = yaml.safe_load((REPO / "configs/b_wiener.yaml").read_text())
-        config["name"] = f"b_wiener_{args.phase}_k{value:g}"
+        config = yaml.safe_load(template.read_text())
+        config["name"] = f"{experiment}_{args.phase}_k{value:g}"
         config["restore"]["regularization"] = value
         config["batch_size"] = args.batch_size
         config["data"].update(
@@ -43,7 +46,7 @@ def main():
         print(path)
 
     if args.include_baseline:
-        config["name"] = f"b_wiener_{args.phase}_baseline"
+        config["name"] = f"{experiment}_{args.phase}_baseline"
         config["restore"] = None
         path = args.output / f"{config['name']}.yaml"
         path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
