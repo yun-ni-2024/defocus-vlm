@@ -1,7 +1,0 @@
-{
-  "started": "2026-11-28 11:10:08",
-  "host": "gpunode1",
-  "slurm_job": "259209",
-  "commit": "605767836ea9317e6488591f94938cc85e0e72f2",
-  "dirty": false
-}
