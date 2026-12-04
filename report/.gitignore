@@ -8,4 +8,5 @@
 *.log
 *.out
 *.synctex.gz
-*.pdf
+/main.pdf
+/rebuttal.pdf
