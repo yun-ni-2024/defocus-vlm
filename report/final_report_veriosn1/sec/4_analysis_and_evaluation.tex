@@ -1,0 +1,18 @@
+\section{Analysis and Evaluation}
+\subsection{Dataset and protocol}
+HDC2021 provides paired 16-bit grayscale photographs (\(2360\times1460\)) of random character strings in Times and Verdana. A beam splitter allows a focused camera and a deliberately defocused camera to capture the same three-line text target. The selected 20 defocus settings range from nearly sharp (step 0) to severely blurred (step 19). Each setting supplies 200 training pairs and 40 held-out test pairs, evenly divided between the two fonts. The resulting 4,000 training pairs contain letters only, and the 800 test pairs contain letters and digits. The digit analysis therefore measures transfer to a character class absent from the adaptation targets. Digits can already be part of the original model's pretrained knowledge.
+
+All test methods receive the defocused member of each pair. The focused image can serve as a visual reference and supplies training data to the reference spectrum used by the radius estimator. Test photographs are reserved for final evaluation. Method B chooses restoration settings on training photographs, as described in Sec.~\ref{sec:methods}. At inference the evaluator scales image intensity by the 99.5th percentile, applies any restoration at native resolution, converts to RGB, and resizes the long side to 1,024 pixels before Qwen preprocessing. The same prompt requests verbatim transcription for every method. Qwen uses greedy decoding with a 48-token generation cap.
+
+\subsection{Metrics}
+\paragraph{Character accuracy.}
+After stripping whitespace, we compare the predicted string \(\hat t\) to the reference \(t\) using the Levenshtein distance \(d_{\mathrm{Lev}}\), the minimum number of insertions, deletions, and substitutions with unit cost. For nonempty references the per-image score is
+\begin{equation}
+a(\hat t,t)=\max\!\left(0,\,
+1-\frac{d_{\mathrm{Lev}}(\hat t,t)}{|t|}\right).
+\label{eq:metric}
+\end{equation}
+For example, a transcription requiring two edits for a ten-character reference scores 80\%. We average these image scores within each defocus step and across all 800 images for the Method B comparison. For that comparison, the repository's per-step 95\% bootstrap intervals use 2,000 resamples over the 40 test images at each step and describe image sampling variability for fixed configurations.
+
+\paragraph{Letter and digit accuracy.}
+To separate in-alphabet transcription from transfer to digits, we use a minimum-edit alignment from reference to prediction. A deletion or substitution is charged to the class of the reference character and an inserted letter or digit to its own class. Inserted punctuation contributes to the overall edit distance but is excluded from the class-specific scores. For class \(q\), with \(e_q\) charged edits and \(N_q\) reference characters, the per-image score is \(\max(0,1-e_q/N_q)\). We average over images containing that class. For example, predicting a letter in place of a digit contributes a substitution to the digit score. These class-specific averages can therefore differ from the score computed on the full string.
