@@ -8,51 +8,101 @@ From the folder containing this README, view the saved test results for Methods 
 
 ### Overall character accuracy
 
+**Method A — Frozen Qwen**
+
 ```bash
-# Method A — Frozen Qwen
 cat assets/results/baseline_a/summary.csv
+```
 
-# Method B — Wiener
+**Method B — Wiener**
+
+```bash
 cat assets/results/b_wiener/summary.csv
-# Method B — ADMM-TV
+```
+
+**Method B — ADMM-TV**
+
+```bash
 cat assets/results/b_admm_tv/summary.csv
-# Method B — DPIR
+```
+
+**Method B — DPIR**
+
+```bash
 cat assets/results/b_dpir/summary.csv
-# Method B — RAM
+```
+
+**Method B — RAM**
+
+```bash
 cat assets/results/b_ram/summary.csv
+```
 
-# Method C — Adapted encoder
+**Method C — Adapted encoder**
+
+```bash
 cat assets/results/c_real_text/summary.csv
+```
 
-# Method D — Learned Wiener
+**Method D — Learned Wiener**
+
+```bash
 cat assets/results/d_text/summary.csv
+```
 
-# Method E — Hybrid
+**Method E — Hybrid**
+
+```bash
 cat assets/results/e1_ctext/summary.csv
 ```
 
 ### Digit accuracy
 
+**Method A — Frozen Qwen**
+
 ```bash
-# Method A — Frozen Qwen
 cat results/digits/baseline_a.csv
+```
 
-# Method B — Wiener
+**Method B — Wiener**
+
+```bash
 cat results/digits/b_wiener.csv
-# Method B — ADMM-TV
+```
+
+**Method B — ADMM-TV**
+
+```bash
 cat results/digits/b_admm_tv.csv
-# Method B — DPIR
+```
+
+**Method B — DPIR**
+
+```bash
 cat results/digits/b_dpir.csv
-# Method B — RAM
+```
+
+**Method B — RAM**
+
+```bash
 cat results/digits/b_ram.csv
+```
 
-# Method C — Adapted encoder
+**Method C — Adapted encoder**
+
+```bash
 cat results/digits/c_real_text.csv
+```
 
-# Method D — Learned Wiener
+**Method D — Learned Wiener**
+
+```bash
 cat results/digits/d_text.csv
+```
 
-# Method E — Hybrid
+**Method E — Hybrid**
+
+```bash
 cat results/digits/e1_ctext.csv
 ```
 
@@ -66,26 +116,51 @@ Follow the [local setup guide](docs/reproduce.md) to install dependencies, downl
 
 ### Run the evaluation
 
+**Method A — Frozen Qwen**
+
 ```bash
-# Method A — Frozen Qwen
 python scripts/evaluate.py configs/baseline_a.yaml
+```
 
-# Method B — Wiener
+**Method B — Wiener**
+
+```bash
 python scripts/evaluate.py configs/b_wiener.yaml
-# Method B — ADMM-TV
+```
+
+**Method B — ADMM-TV**
+
+```bash
 python scripts/evaluate.py configs/b_admm_tv.yaml
-# Method B — DPIR
+```
+
+**Method B — DPIR**
+
+```bash
 python scripts/evaluate.py configs/b_dpir.yaml
-# Method B — RAM
+```
+
+**Method B — RAM**
+
+```bash
 python scripts/evaluate.py configs/b_ram.yaml
+```
 
-# Method C — Adapted encoder
+**Method C — Adapted encoder**
+
+```bash
 python scripts/evaluate.py configs/c_real_text.yaml
+```
 
-# Method D — Learned Wiener
+**Method D — Learned Wiener**
+
+```bash
 python scripts/evaluate.py configs/d_text.yaml
+```
 
-# Method E — Hybrid
+**Method E — Hybrid**
+
+```bash
 python scripts/evaluate.py configs/e1_ctext.yaml
 ```
 
