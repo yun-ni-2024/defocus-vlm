@@ -3,8 +3,8 @@
 \documentclass[10pt,twocolumn,letterpaper]{article}
 
 %%%%%%%%% PAPER TYPE  - PLEASE UPDATE FOR FINAL VERSION
-% \usepackage{cvpr}              % To produce the CAMERA-READY version
-\usepackage[review]{cvpr}      % To produce the REVIEW version
+\usepackage{cvpr}              % To produce the CAMERA-READY version
+% \usepackage[review]{cvpr}      % To produce the REVIEW version
 % \usepackage[pagenumbers]{cvpr} % To force page numbers, e.g. for an arXiv version
 
 % Import additional packages in the preamble file, before hyperref
@@ -20,37 +20,39 @@
 \definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
 \usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
 
+% Bold run-in paragraph heading
+\newcommand{\para}[1]{\smallskip\noindent\textbf{#1}~}
+% Method labels, identical to the poster and the plot legends
+\newcommand{\method}[2]{(#1)~\textsc{#2}}
+\newcommand{\mA}{\method{a}{Frozen}}
+\newcommand{\mB}{\method{b}{Deconvolution}}
+% (b) represented by its strongest restorer, Wiener (Sec. 4.2 on)
+\newcommand{\mBW}{\method{b}{Wiener}}
+\newcommand{\mC}{\method{c}{Learned Wiener}}
+\newcommand{\mD}{\method{d}{Adapted encoder}}
+\newcommand{\mE}{\method{e}{Hybrid}}
+
 %%%%%%%%% PAPER ID  - PLEASE UPDATE
 \def\paperID{*****} % *** Enter the Paper ID here
 \def\confName{CVPR}
 \def\confYear{2026}
 
 %%%%%%%%% TITLE - PLEASE UPDATE
-\title{\LaTeX\ Author Guidelines for \confName~Proceedings}
+\title{Reading Text Through Real Defocus Blur with a Vision-Language Model}
 
 %%%%%%%%% AUTHORS - PLEASE UPDATE
-\author{First Author\\
-Institution1\\
-Institution1 address\\
-{\tt\small firstauthor@i1.org}
-% For a paper whose authors are all at the same institution,
-% omit the following lines up until the closing ``}''.
-% Additional authors and addresses can be added with ``\and'',
-% just like the second author.
-% To save space, use either the email address or home page, not both
-\and
-Second Author\\
-Institution2\\
-First line of institution2 address\\
-{\tt\small secondauthor@i2.org}
+\author{Yun Ni \qquad Jing-Wei (David) Chen\\
+University of Toronto
 }
 
 \begin{document}
 \maketitle
-\input{sec/0_abstract}    
+\input{sec/0_abstract}
 \input{sec/1_intro}
-\input{sec/2_formatting}
-\input{sec/3_finalcopy}
+\input{sec/2_related}
+\input{sec/3_approach}
+\input{sec/4_evaluation}
+\input{sec/5_discussion}
 {
     \small
     \bibliographystyle{ieeenat_fullname}
@@ -58,6 +60,6 @@ First line of institution2 address\\
 }
 
 % WARNING: do not forget to delete the supplementary pages from your submission 
-% \input{sec/X_suppl}
+% \input{sec/template/X_suppl}
 
 \end{document}
