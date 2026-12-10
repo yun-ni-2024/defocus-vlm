@@ -1,10 +1,22 @@
 \section{Related Work}
 \label{sec:related}
-\paragraph{Deconvolution.}
-HDC2021 was designed to benchmark restoration on real photographs captured with controlled defocus \cite{hdc}. Prior challenge work uses learned reconstruction to recover severely defocused text \cite{trippe}. In the classical inverse problem, a point spread function (PSF) describes how the optical system blurs the latent image. Wiener filtering stabilizes inversion in the frequency domain, while total variation (TV) gives an image-domain prior that can be handled by operator splitting \cite{boyd}. Deep Plug-and-Play Image Restoration (DPIR) combines the forward operator with a learned denoiser \cite{dpir}. The Reconstruct Anything Model (RAM) takes the forward operator as an input to a pretrained reconstruction model \cite{ram}. We evaluate these alternatives as preprocessing for the same frozen transcriber, using an image-estimated PSF in each case.
 
-\paragraph{Adapting VLMs to degraded inputs.}
-Xing et al.\ document that visual restoration can affect multimodal tasks differently, motivating direct measurement of the downstream task \cite{xing}. Manifold-Adversarial Adapters and Uni-DocRobust use lightweight adaptation or feature restoration to improve recognition from degraded observations \cite{maa,unidoc}. Our final adapter uses low-rank adaptation (LoRA) \cite{lora} in the vision encoder of Qwen2-VL \cite{qwen}, with transcription supervision on real defocused photographs or their restored outputs.
+\para{Deconvolution.}
+HDC2021 provides real photographs of text at graded levels of defocus~\cite{hdc}, and its entries, including the winning U-Net with a fitted blur model~\cite{trippe}, were scored by the Tesseract OCR engine.
+PSF-based restorers, from Wiener filtering~\cite{wiener1949,gonzalez2018} and ADMM--TV~\cite{boyd} to DPIR~\cite{dpir} and RAM~\cite{ram}, all aim to recover the sharp image rather than to help a reader.
+We use them as fixed restorers before a frozen VLM, and \mC{} trains the Wiener regularization for what the VLM reads.
 
-\paragraph{Task-driven restoration.}
-Liu et al.\ use downstream task gradients to train a denoiser placed before the recognizer \cite{liu}. Diamond et al.\ jointly design image processing and perception for recognition \cite{dirty}, and Sitzmann et al.\ differentiate through an optical reconstruction pipeline \cite{sitzmann}. Deep Wiener Deconvolution also uses explicit Wiener inversion with learned feature representations \cite{dong}. Our trained deblur filter is a compact image-domain Wiener filter, optimized with transcription cross-entropy under a frozen generative reader.
+\para{Adapting VLMs to degraded inputs.}
+He et al.\ train a VLM to flag characters it cannot read~\cite{he}, and Xing et al.\ find that blind restoration networks do not consistently help multimodal models~\cite{xing}, both on synthetic degradations.
+MAA~\cite{maa} and Uni-DocRobust~\cite{unidoc} map features of degraded images toward those of clean images, trained on synthetic corruptions without a blur model and with losses on features rather than on the transcription.
+\mD{} instead trains LoRA~\cite{lora} in the encoder of Qwen2-VL~\cite{qwen} with the text loss on real defocus, and we test it on digits unseen in training.
+
+\para{Task-driven restoration.}
+Liu et al.~\cite{liu} and URIE~\cite{urie2020} train a blind restoration network in front of a frozen recognition network with a loss that includes the recognizer's.
+Dirty Pixels~\cite{dirty} trains a physics-structured pipeline jointly with a classifier, and Sitzmann et al.~\cite{sitzmann} design a lens through a Wiener-type deconvolution trained with an image error.
+DWDN~\cite{dong} and Kruse et al.~\cite{kruse2017} learn parts of a non-blind Wiener-style deconvolution, also for the sharp image.
+None of them trains for a generative reader.
+
+\para{Closest work.}
+The closest work to ours is Kruse et al.\ in form, since both learn the regularization of a frequency-domain deconvolution, and Liu et al.\ in training signal.
+To our knowledge, no prior work trains such a physics-constrained deconvolution through a frozen generative VLM with a text loss, which \mC{} does with 136 learned values.
