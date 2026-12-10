@@ -1,19 +1,25 @@
 \section{Evaluation and Results}
 \label{sec:experiments}
-\begin{figure}[!t]
+\subsection{Experimental Setup}
+\label{sec:experiments-setup}
+\para{Dataset.}
+HDC2021~\cite{hdc} provides pairs of 16-bit grayscale photographs ($2360 \times 1460$) of three lines of random characters in Times and Verdana, taken through a beam splitter by a focused and a defocused camera.
+It has 20 defocus steps, from nearly sharp (step 0) to severely blurred (step 19) (\cref{fig:dataset}), each with 200 training and 40 test pairs split evenly between the fonts.
+The 4,000 training pairs contain letters only, while the 800 test pairs contain letters and digits, and every method reads only the defocused photograph.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/dataset.pdf}
+\caption{Test photographs of HDC2021 at four defocus steps, focused (top) and defocused (bottom).}
+\label{fig:dataset}
+\end{figure}
+
+\begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figs/deconv_steps.pdf}
 \caption{Letter accuracy of the four restorers of \mB{} and of \mA{} across the 20 defocus steps. Bands are 95\% bootstrap intervals, and the dashed line marks 70\%, the pass level of HDC2021, as in \cref{fig:letters,fig:digits}.}
 \label{fig:fixed}
 \end{figure}
-
-
-\subsection{Experimental Setup}
-\label{sec:experiments-setup}
-\para{Dataset.}
-HDC2021~\cite{hdc} provides pairs of 16-bit grayscale photographs ($2360 \times 1460$) of three lines of random characters in Times and Verdana, taken through a beam splitter by a focused and a defocused camera.
-It has 20 defocus steps, from nearly sharp (step 0) to severely blurred (step 19), each with 200 training and 40 test pairs split evenly between the fonts.
-The 4,000 training pairs contain letters only, while the 800 test pairs contain letters and digits, and every method reads only the defocused photograph.
 
 \para{Metrics.}
 We remove whitespace and align each transcription with its reference by the fewest insertions, deletions and substitutions.
@@ -22,6 +28,7 @@ For $N$ reference characters with $e$ edits charged to them, the score of a phot
 a = \max\big(0,\, 1 - e/N\big).
 \label{eq:metric}
 \end{equation}
+which lies between 0 and 1, with 1 meaning every character is read correctly.
 We report two scores:
 \begin{itemize}
 \item \textbf{Letter accuracy} counts letters, which appear in training, and measures how well a method reads.
@@ -80,12 +87,12 @@ Its letter accuracy stays above 0.89 across all 20 steps, with 0.981 over all st
 \label{fig:digits}
 \end{figure}
 
-We now compare the five methods on digits, which never appear in training, to see whether each method can read characters it has not seen (\cref{fig:digits}).
+We now compare the five methods on digits, which never appear in training, to see whether each method can read characters it has not seen.
 
 \mC{} reads digits best, with 0.948 over all steps and 0.610 at step 19, similar to its own letter accuracy.
 It changes only the image, through a frequency filter that treats every stroke the same, whether it belongs to a letter or a digit.
 
-\mD{} and \mE{}, the two methods that adapt the VLM, both read digits poorly.
+\mD{} and \mE{}, the two methods that adapt the VLM, both read digits poorly (\cref{fig:digits}).
 \mD{} falls below \mA{}, 0.312 against 0.382 over all steps, and \mE{} falls below \mBW{}, 0.828 against 0.878.
 They mostly misread digits as letters.
 The adapter changes the reader itself, so training on letters alone likely teaches it to answer with letters.
@@ -100,14 +107,13 @@ The adapter changes the reader itself, so training on letters alone likely teach
 \includegraphics[width=\linewidth]{figs/example.pdf}
 \caption{A test photograph at defocus step 17. (i) Defocused input, (ii) output of \mBW{}, (iii) output of \mC{}, (iv) focused photograph.}
 \label{fig:example}
-\end{figure}
-
-\begin{table}[t]
-\centering\small
+% the transcription table shares this float, so it always sits directly under the figure
+\vspace{0.8em}
+\small
 \input{figs/example_table.tex}
-\caption{Transcriptions of the photograph in \cref{fig:example}. Misread characters are red.}
+\captionof{table}{Transcriptions of the photograph in \cref{fig:example}. Misread characters are red.}
 \label{tab:example}
-\end{table}
+\end{figure}
 
 \Cref{fig:example,tab:example} show one photograph at step 17.
 \mA{} does not read the text and writes coordinates instead.
