@@ -1,6 +1,15 @@
 \section{Theory and Approach}
 \label{sec:method}
 
+% Fig. 2 is a figure*, which lands on the page after its source; placed here so it appears
+% at the top of the page with the Training paragraph that refers to it.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/hybrid.pdf}
+\caption{Training of the learned methods. \mC{} uses stage~1 alone, \mD{} uses stage~2 without the filter, and \mE{} runs stage~1 and then stage~2. Red dashed arrows carry the gradient of the text loss $\mathcal{L}$ (\cref{eq:text-loss}) to the trained module; locked modules stay frozen.}
+\label{fig:training}
+\end{figure*}
+
 \subsection{Pipeline Overview}
 \label{sec:method-overview}
 \para{Defocus model.}
@@ -35,13 +44,6 @@ It has a main lobe around $u = 0$, followed by rings of decreasing amplitude sep
 A larger radius removes finer stroke detail.
 The blur removes the frequencies at these zeros, and frequencies near the zeros cannot be recovered by inversion alone.
 
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figs/pipeline.pdf}
-\caption{Our entire pipeline. The two dashed slots are where the methods differ (\cref{tab:methods}); locked modules stay frozen.}
-\label{fig:pipeline}
-\end{figure*}
 
 \begin{table}[t]
 \centering\footnotesize
@@ -79,13 +81,6 @@ The methods we compare are different ways of filling the two slots (\cref{tab:me
 \mC{} trains a Wiener filter in slot~1 (\cref{sec:method-learned-wiener}).
 \mD{} adapts slot~2 only (\cref{sec:method-encoder}).
 \mE{} combines the trained filter with an adapted encoder, training them in two stages (\cref{sec:method-combination}).
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figs/hybrid.pdf}
-\caption{Training of the learned methods. \mC{} uses stage~1 alone, \mD{} uses stage~2 without the filter, and \mE{} runs stage~1 and then stage~2. Red dashed arrows carry the gradient of the text loss $\mathcal{L}$ (\cref{eq:text-loss}) to the trained module; locked modules stay frozen.}
-\label{fig:training}
-\end{figure*}
 
 \para{Training.}
 Character accuracy is piecewise constant in the trained parameters and gives no useful gradient, so we train the slots with a differentiable surrogate, the text loss (\cref{fig:training}).
