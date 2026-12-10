@@ -1,5 +1,12 @@
 \section{Evaluation and Results}
 \label{sec:experiments}
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figs/deconv_steps.pdf}
+\caption{Letter accuracy of the four restorers of \mB{} and of \mA{} across the 20 defocus steps. Bands are 95\% bootstrap intervals, and the dashed line marks 70\%, the pass level of HDC2021, as in \cref{fig:letters,fig:digits}.}
+\label{fig:fixed}
+\end{figure}
+
 
 \subsection{Experimental Setup}
 \label{sec:experiments-setup}
@@ -24,13 +31,6 @@ We average each score over the photographs of a step or of all steps, with 95\% 
 
 \subsection{Fixed Deconvolution}
 \label{sec:experiments-deconv}
-\begin{figure}[!b]
-\centering
-\includegraphics[width=\linewidth]{figs/deconv_steps.pdf}
-\caption{Letter accuracy of the four restorers of \mB{} and of \mA{} across the 20 defocus steps. Bands are 95\% bootstrap intervals, and the dashed line marks 70\%, the pass level of HDC2021, as in \cref{fig:letters,fig:digits}.}
-\label{fig:fixed}
-\end{figure}
-
 We first compare the four restorers of \mB{} to choose the one that represents it in later comparisons (\cref{fig:fixed}).
 Wiener reads letters best, with 0.826 over all steps, followed by DPIR at 0.806, ADMM--TV at 0.655 and RAM at 0.495.
 Wiener and DPIR stay above the 70\% pass level up to step 16, while ADMM--TV and RAM fall below it by steps 12 and 6.
