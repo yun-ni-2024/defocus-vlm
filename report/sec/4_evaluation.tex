@@ -122,12 +122,12 @@ Our methods still fail on similar glyphs.
 \label{sec:experiments-ablations}
 \begin{figure}[t]
 \centering
-\includegraphics[width=\linewidth]{figs/loss_ablation.pdf}
-\caption{Validation accuracy of \mC{} while training with three losses.}
-\label{fig:loss-ablation}
+\includegraphics[width=\linewidth]{figs/ablation.pdf}
+\caption{Ablations. (i) Validation accuracy of \mC{} trained with the pixel MSE, the feature MSE and the text loss. (ii) Letter accuracy of three ways to combine the filter of \mC{} with an encoder adapter: both parts trained separately (chained), a new filter trained for the adapter of \mD{}, and a new adapter trained on the filter, which is \mE{}.}
+\label{fig:ablation}
 \end{figure}
 \para{Training loss.}
-We train \mC{} with three losses from the same start (\cref{fig:loss-ablation}).
+We train \mC{} with three losses from the same start (\cref{fig:ablation}, i).
 Both MSE losses decrease during training, yet validation accuracy falls, to 0.416 with the pixel MSE and 0.805 with the feature MSE.
 Only the text loss raises it, from 0.831 to 0.904.
 
@@ -135,3 +135,7 @@ Only the text loss raises it, from 0.831 to 0.904.
 % Chaining the separately trained modules of \mC{} and \mD{} reads letters at 0.823, below either alone.
 % Training a new filter for the fixed encoder of \mD{} raises this only to 0.871.
 % Training a new encoder on the fixed filter, as \mE{} does, reaches 0.981.
+
+\para{Combination order.}
+Combining the two slots works only when the adapter is trained on the output of the filter (\cref{fig:ablation}, ii).
+Chaining the separately trained parts reads letters at 0.823 and training a new filter for the adapter of \mD{} at 0.871, both below either part alone, while \mE{} reaches 0.981.
