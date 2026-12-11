@@ -89,11 +89,11 @@ Its letter accuracy stays above 0.89 across all 20 steps, with 0.981 over all st
 
 We now compare the five methods on digits, which never appear in training, to see whether each method can read characters it has not seen.
 
-\mC{} reads digits best, with 0.948 over all steps and 0.610 at step 19, similar to its own letter accuracy.
+\mC{} reads digits best, with 0.947 over all steps and 0.610 at step 19, similar to its own letter accuracy.
 It changes only the image, through a frequency filter that treats every stroke the same, whether it belongs to a letter or a digit.
 
 \mD{} and \mE{}, the two methods that adapt the VLM, both read digits poorly (\cref{fig:digits}).
-\mD{} falls below \mA{}, 0.312 against 0.382 over all steps, and \mE{} falls below \mBW{}, 0.828 against 0.878.
+\mD{} falls below \mA{}, 0.312 against 0.383 over all steps, and \mE{} falls below \mBW{}, 0.827 against 0.877.
 They mostly misread digits as letters.
 The adapter changes the reader itself, so training on letters alone likely teaches it to answer with letters.
 \mE{} still keeps far more digits than \mD{}, likely because its adapter reads the filter's output, where characters are already nearly legible, and only needs to learn corrections for ringing and noise that apply to any character.

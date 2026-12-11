@@ -4,5 +4,5 @@ Restoring the image first is usually optimized for pixel fidelity rather than fo
 We restore the image with a Wiener filter built on a disc model of defocus and learn only its regularization, 136 parameters, with a text loss through the frozen VLM.
 We compare it with a LoRA-adapted vision encoder and combine the two by training the adapter on the filter's output.
 We evaluate on real photographs from HDC2021, measuring reading accuracy on letters seen in training and generalization on digits never seen.
-The hybrid method reads letters best, with 98.1\% over all blur levels and 89.6\% at the strongest, and the learned filter reads digits best, with 94.8\% and 61.0\%.
+The hybrid method reads letters best, with 98.1\% over all blur levels and 89.6\% at the strongest, and the learned filter reads digits best, with 94.7\% and 61.0\%.
 \end{abstract}
