@@ -1,8 +1,4 @@
-# Method (c), real version: train a LoRA adapter for the vision encoder of Qwen2-VL-2B
-# on the real sharp/blurred pairs of the HDC2021 training set, by feature distillation.
-# Read by scripts/train_lora.py. The model and image sections must equal those of baseline_a.yaml,
-# so that the adapter sees the same images at training and at test time.
-# LoRA and loss settings follow the pilot (project spec); training settings are starting values.
+# Learning-rate variant of train_c_real (1e-4). Records in assets/c_real/training/.
 name: train_c_real_lr1e-4
 
 model:
@@ -18,7 +14,7 @@ image:
   long_side: 1024                     # downscale before the processor
 
 data:
-  source: real                        # real training pairs; "simulated" for (c) simulated
+  source: real                        # the real HDC2021 pairs (the only source implemented)
   steps: null                         # null = all 20 steps
   val_every: 10                       # samples whose number is a multiple of this are held out (20 per step)
 
@@ -28,7 +24,7 @@ lora:
   dropout: 0.0
   target_modules: [attn.qkv, attn.proj, mlp.fc1, mlp.fc2]   # in all 32 blocks; the token merger stays frozen
 
-# loss: mean squared difference between the visual tokens (after the merger) of
+# loss (unset, default feature): mean squared difference between the visual tokens (after the merger) of
 # the student (encoder with LoRA, blurred photo) and the teacher (original encoder, sharp photo)
 
 train:

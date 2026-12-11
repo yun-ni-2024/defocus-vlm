@@ -1,4 +1,4 @@
-"""DPIR-style HQS deconvolution using DeepInverse's pretrained grayscale DRUNet."""
+"""DPIR deconvolution, method (b): half-quadratic splitting with DeepInverse's pretrained grayscale DRUNet."""
 import json
 import math
 
@@ -12,7 +12,18 @@ from src.utils.run import REPO
 
 
 def denoise_tiles(image, denoiser, sigma, tile_size, halo):
-    """Run the denoiser with context around each tile and keep its centre."""
+    """Denoise an image tile by tile with a margin of context, keeping only each tile's centre.
+
+    Args:
+        image: tensor (1, 1, H, W).
+        denoiser: callable denoiser(x, sigma).
+        sigma: noise level passed to the denoiser.
+        tile_size: side of each output tile in pixels.
+        halo: pixels of context on each side of a tile.
+
+    Returns:
+        Tensor shaped like image.
+    """
     height, width = image.shape[-2:]
     result = torch.empty_like(image)
     for y in range(0, height, tile_size):
@@ -29,7 +40,20 @@ def denoise_tiles(image, denoiser, sigma, tile_size, halo):
 
 @torch.inference_mode()
 def deconvolve(a, radius, denoiser, device, schedule, tile_size, halo):
-    """Alternate an FFT data update and denoising at the scheduled noise level."""
+    """Deconvolve by alternating an exact FFT data step with denoising at a decreasing noise level.
+
+    Args:
+        a: 2-D float image from load_tif().
+        radius: disc radius in pixels.
+        denoiser: DRUNet.
+        device: torch device for the computation.
+        schedule: list of (sigma, penalty) pairs, one per iteration.
+        tile_size: side of each denoising tile in pixels.
+        halo: pixels of context around each tile.
+
+    Returns:
+        2-D float32 array of the same shape (the input unchanged if the radius is 0.5 or less).
+    """
     kernel = disc_kernel(radius)
     if kernel.shape == (1, 1):
         return np.asarray(a, dtype=np.float32)
@@ -64,7 +88,28 @@ def build(
     halo=64,
     device="cuda",
 ):
-    """Build the evaluator restorer using a geometric DRUNet noise schedule."""
+    """Create the DPIR restorer with a geometric noise schedule.
+
+    The denoiser level falls geometrically from sigma_start to sigma_end; the data-step penalty at
+    each level is 0.23 * (measurement_sigma / sigma)^2, as in DPIR.
+
+    Args:
+        radius: "estimated" (from the photograph, src.psf.estimate_radius) or "calibrated"
+            (per-step value from assets/radius_table.json).
+        measurement_sigma: assumed noise level of the photograph, in (0, 1].
+        sigma_start: first denoiser noise level, in (0, 1].
+        sigma_end: last denoiser noise level, in (0, sigma_start].
+        iterations: number of HQS iterations, a positive integer.
+        tile_size: side of each denoising tile in pixels, at least 32.
+        halo: pixels of context around each tile, nonnegative.
+        device: torch device for the computation.
+
+    Returns:
+        A callable restorer(a, sample) -> array.
+
+    Raises:
+        ValueError: if an argument is invalid.
+    """
     if radius not in ("estimated", "calibrated"):
         raise ValueError("radius must be 'estimated' or 'calibrated'")
     noise = (measurement_sigma, sigma_start, sigma_end)
@@ -89,6 +134,15 @@ def build(
         table = json.loads((REPO / "assets/radius_table.json").read_text())["radius"]
 
     def restore(a, sample):
+        """Deconvolve one photograph with the estimated or calibrated radius.
+
+        Args:
+            a: float image from load_tif().
+            sample: its Sample; only sample.step is read, for the calibrated radius.
+
+        Returns:
+            2-D float32 array of the same shape.
+        """
         r = estimate_radius(a) if table is None else float(table[str(sample.step)])
         return deconvolve(a, r, denoiser, device, schedule, tile_size, halo)
 

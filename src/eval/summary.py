@@ -6,7 +6,7 @@ import numpy as np
 
 
 def bootstrap_ci(values, n_boot=2000, level=0.95, seed=0):
-    """Confidence interval of a mean by resampling the values with replacement.
+    """Return a percentile bootstrap confidence interval of the mean.
 
     Args:
         values: per-image scores.
@@ -26,7 +26,7 @@ def bootstrap_ci(values, n_boot=2000, level=0.95, seed=0):
 
 
 def summarise(rows, score="accuracy"):
-    """Average a score per defocus step.
+    """Average a score per defocus step, with a bootstrap 95 % interval.
 
     Args:
         rows: dicts with at least "step" and the score column (e.g. read from predictions.csv).
@@ -47,14 +47,11 @@ def summarise(rows, score="accuracy"):
 
 
 def write_summary(rows, path):
-    """Write the output of summarise() as a CSV file.
+    """Write the output of summarise() as a CSV file, floats with 4 decimals.
 
     Args:
         rows: list of dicts from summarise().
         path: output file.
-
-    Returns:
-        None.
     """
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["step", "n", "mean", "ci_low", "ci_high"])

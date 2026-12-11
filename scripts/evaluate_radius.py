@@ -1,4 +1,14 @@
-"""Compare Task 2 radius estimates on held-out HDC2021 training images."""
+"""Compare blind radius estimators with the calibrated radius of each step on HDC2021 training images.
+
+Estimators: combined and rings (the power-spectrum estimator of src/psf_backup, with its default
+and its ring-only method), edges (src/psf edge fits, light blur only) and hybrid (src/psf, the
+spectrum with an edge check for light blur). The reference is assets/radius_table.json. Split val
+is the held-out images (sample number a multiple of 10), dev the rest.
+
+Usage: python scripts/evaluate_radius.py <output folder> [--split dev|val] [--limit-per-step-font N]
+       [--exclude-first-per-step-font N] [--check-repeat]
+Writes estimates.csv (one row per image and estimator) and summary.json (per step and estimator).
+"""
 import argparse
 import csv
 import json
@@ -26,6 +36,18 @@ METHODS = {
 
 
 def run(output, split, limit, exclude_first, check_repeat):
+    """Run every estimator on the selected images and write estimates.csv and summary.json.
+
+    Args:
+        output: output folder.
+        split: "val" (sample number a multiple of 10) or "dev" (the other training images).
+        limit: at most this many images per step and font, or None for all.
+        exclude_first: skip this many images (lowest sample numbers) per step and font first.
+        check_repeat: run the hybrid estimator twice on the first image of each step and font.
+
+    Raises:
+        ValueError: if an estimate is negative or not finite, or a repeated estimate differs.
+    """
     radii = json.loads((REPO / "assets/radius_table.json").read_text())["radius"]
     samples = [s for s in train_samples() if (s.number % 10 == 0) == (split == "val")]
     groups = {}
@@ -82,6 +104,7 @@ def run(output, split, limit, exclude_first, check_repeat):
 
 
 def main():
+    """Parse and check the arguments, then run the comparison."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--split", choices=("dev", "val"), default="val")

@@ -1,10 +1,10 @@
-"""Letter accuracy of the four fixed deconvolution methods of (b) against the defocus step.
+"""Figure 6 of the report: letter accuracy of the four deconvolution methods of (b) against the defocus step.
 
-Figure 6 of the report. Writes assets/figures/fig06_deconv_steps.{pdf,png,svg}, one column wide with 10 pt text so that it
-matches the report body. Each line is the mean over the 40 test photographs of a step, and the
-band is its 95% bootstrap interval; the frozen VLM is drawn for reference. Letter accuracy and
-its interval come from fig07_09_class_steps.py (per_step), so they match Figures 7 and 9.
-Data: assets/results/<run>/predictions.csv.
+Each line is the mean over the 40 test photographs of a step, the band its 95% bootstrap interval;
+(a) Frozen is drawn for reference. Scores come from per_step in fig07_09_class_steps.py, so they match
+Figures 7 and 9. Data: assets/results/<run>/predictions.csv. Writes
+assets/figures/fig06_deconv_steps.{pdf,png,svg}, one column wide (3.28 in), text set by LaTeX in Times
+(mathptmx) at 10 pt to match the report body.
 
 Run: python src/plot/fig06_deconv_steps.py (from the repository root; needs numpy, matplotlib, rapidfuzz and LaTeX with mathptmx)
 """
@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fig07_09_class_steps import per_step  # noqa: E402  letter accuracy per step with bootstrap interval
 from save import save  # noqa: E402  writes assets/figures/<name>.{pdf,png,svg}
-# run name -> (label, colour, line style, marker), colours as on the poster
+# run name -> (label, colour, line style, marker)
 SERIES = {
     "baseline_a": (r"(a)~\textsc{Frozen}", "#4a4a4a", (0, (1.5, 1.5)), "o"),
     "b_ram": ("RAM", "#a0785a", (0, (2.5, 1.5)), "^"),
@@ -27,8 +27,8 @@ SERIES = {
 
 
 def main():
-    """Draw one line with its bootstrap band per method and save the PDF."""
-    # LaTeX with mathptmx: the same Times text and maths as the report body, at its 10 pt size
+    """Draw one line with its bootstrap band per method and save the figure."""
+    # Times via mathptmx at 10 pt, as in the report body
     plt.rcParams.update({"text.usetex": True, "text.latex.preamble": r"\usepackage{mathptmx}",
                          "font.family": "serif", "font.size": 10})
     fig, ax = plt.subplots(figsize=(3.28, 1.65))
@@ -45,7 +45,7 @@ def main():
                ncol=3, fontsize=10, frameon=False, handlelength=1.6, columnspacing=1.0,
                labelspacing=0.1, handletextpad=0.4, borderaxespad=0.05)
     ax.set_xlim(-0.3, 19.3)
-    # reference level only: 70% is the pass mark of HDC2021 (scored there with a different reader)
+    # reference only: 70% is the HDC2021 pass mark, scored there with a different OCR reader
     ax.axhline(0.7, color="#9a9994", lw=0.7, ls=(0, (4, 3)), zorder=0)
     ax.annotate("HDC pass", (0.2, 0.68), ha="left", va="top", fontsize=10, color="#7a7974")
     ax.set_ylim(0.0, 1.03)

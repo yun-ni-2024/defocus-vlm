@@ -1,17 +1,17 @@
-"""Training loop for method (d): the learnable Wiener filter, trained through the frozen VLM.
+"""Training loop for method (c): the learned Wiener filter, trained through the frozen VLM.
 
-Three losses, selected by the config's `loss`:
-  feature: mean squared difference between the visual tokens of the frozen encoder reading the
-           filter's output and reading the sharp photograph (the loss of method (c)).
+The config's `loss` selects one of three losses:
+  feature: mean squared difference between the frozen encoder's visual tokens of the filter's
+           output and of the sharp photograph (feature distillation, as in the method (d) ablation).
   pixel:   mean squared difference between the filter's output and the sharp photograph at the
            size the VLM sees, after fitting a gain and an offset per image (the two cameras differ
            in brightness and contrast).
   text:    cross-entropy of the correct transcription under the frozen VLM reading the filter's
            output (src/vlm/text_loss.py).
-Everything else is the same for both, so a difference between them comes from the loss alone.
+Everything else is the same for all three, so differences come from the loss alone.
 
-An optional `model.lora` (slot 2) loads a fixed (c) adapter into the VLM, which then stays frozen:
-E2 trains the filter for the adapted VLM instead of the original one.
+An optional `model.lora` (slot 2) loads a fixed method (d) adapter into the VLM, which stays frozen.
+The e2_* configs, method (e), use it to train the filter for the adapted VLM.
 """
 import csv
 import time
@@ -30,7 +30,7 @@ from src.vlm.qwen import QwenReader
 
 
 def feature_loss(encoder, image_processor, size, dtype, restored, sharp):
-    """Feature-distillation loss: visual tokens of the restored images against those of the sharp ones.
+    """Return the feature-distillation loss between visual tokens of restored and sharp images.
 
     Args:
         encoder: the frozen vision encoder.
@@ -53,10 +53,10 @@ def feature_loss(encoder, image_processor, size, dtype, restored, sharp):
 
 
 def pixel_loss(restored, sharp):
-    """Pixel loss: mean squared difference after the best gain and offset per image.
+    """Return the mean squared difference after the best gain and offset per image.
 
-    For each image the gain a and offset b minimising |a * restored + b - sharp|^2 are found in
-    closed form (least squares), so only differences a linear brightness change cannot explain count.
+    The gain a and offset b minimizing |a * restored + b - sharp|^2 are found per image in closed
+    form, so only differences a linear brightness change cannot explain count.
 
     Args:
         restored: tensor (B, h, w), the filter's output after to_vlm_size().
@@ -122,7 +122,7 @@ def write_csv(path, rows):
 
 
 def warmup_factor(it, warmup):
-    """Learning-rate multiplier at an iteration: linear warm-up, then 1.
+    """Return the learning-rate multiplier at an iteration: linear warm-up, then 1.
 
     Args:
         it: iteration, starting at 1.
@@ -135,7 +135,7 @@ def warmup_factor(it, warmup):
 
 
 def train(cfg, run):
-    """Train the learnable Wiener filter as the config says and write everything into the run folder.
+    """Train the learned Wiener filter as the config says and write the results into the run folder.
 
     Writes into `run`:
       log.csv: iteration, training loss, learning-rate multiplier, validation accuracy, seconds
@@ -145,15 +145,17 @@ def train(cfg, run):
     Args:
         cfg: the training config (see configs/train_d_feature.yaml).
         run: the run folder created by new_run().
+
+    Raises:
+        ValueError: if the loss is unknown or the radius cache was made by another estimator.
     """
     m, d, t, v = cfg["model"], cfg["data"], cfg["train"], cfg["validation"]
     torch.manual_seed(t["seed"])
     if cfg["loss"] not in ("feature", "pixel", "text"):
         raise ValueError(f"unknown loss {cfg['loss']!r}")
 
-    # the frozen model, loaded through the class the evaluation uses; no parameter needs gradients.
-    # model.lora (optional, slot 2) merges a fixed (c) adapter into the encoder: E2 trains the filter
-    # for the adapted VLM
+    # the frozen VLM, loaded through the evaluation's class; model.lora (optional, slot 2) merges a
+    # fixed method (d) adapter into the encoder
     lora = defocus_root() / m["lora"] if m.get("lora") else None
     reader = QwenReader(defocus_root() / m["path"], dtype=m["dtype"], min_pixels=m["min_pixels"],
                         max_pixels=m["max_pixels"], max_new_tokens=m["max_new_tokens"],
@@ -166,8 +168,8 @@ def train(cfg, run):
     # the filter, starting as the ordinary Wiener filter; float32 for the FFT
     model = build_from_config(cfg["wiener"]).to(dev)
     print(f"trainable parameters: {sum(p.numel() for p in model.parameters())}", flush=True)
-    # Adam with a smaller step for the radius correction, to which the result is most sensitive;
-    # no weight decay, since pulling log K towards 0 (K = 1) is not a neutral direction
+    # a smaller step for the radius correction, to which the result is most sensitive; no weight
+    # decay, since pulling log K towards 0 (K = 1) is not neutral
     opt = torch.optim.Adam([{"params": [model.log_k], "lr": t["lr_log_k"]},
                             {"params": [model.log_scale], "lr": t["lr_log_scale"]}], weight_decay=0.0)
     base_lr = [g["lr"] for g in opt.param_groups]

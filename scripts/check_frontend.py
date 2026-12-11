@@ -1,4 +1,6 @@
-"""Run the correctness checks of method (d) before training (src/frontend/checks.py).
+"""Run the correctness checks of the learned Wiener filter, method (c), before training it.
+
+The checks are in src/frontend/checks.py.
 
 Usage (environment activated, on a GPU; the radius cache of the training set must exist):
   python scripts/check_frontend.py configs/train_d_feature.yaml
@@ -18,7 +20,7 @@ CHECK_STEPS = (4, 10, 17)
 
 
 def main():
-    """Load the model and a few photographs, run every check and report."""
+    """Load the model and three validation photographs, run every check and print PASS or FAIL."""
     cfg = load_config(sys.argv[1])
     m = cfg["model"]
     reader = QwenReader(defocus_root() / m["path"], dtype=m["dtype"], min_pixels=m["min_pixels"],

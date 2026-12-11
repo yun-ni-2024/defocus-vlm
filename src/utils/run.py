@@ -1,4 +1,4 @@
-"""Experiment configs and run folders: every run records what it used."""
+"""Experiment configs and run folders; each run records its config, git commit and machine."""
 import getpass
 import json
 import os
@@ -36,10 +36,10 @@ def load_config(path):
 
 
 def git_state():
-    """Describe the code version: commit hash and whether there were uncommitted changes.
+    """Return the git commit hash and whether the working tree has uncommitted changes.
 
     Returns:
-        Dict with "commit" (str) and "dirty" (bool); "unknown" if git is not available.
+        Dict with "commit" (str) and "dirty" (bool); commit "unknown" and dirty None if git fails.
     """
     try:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
@@ -50,7 +50,9 @@ def git_state():
 
 
 def new_run(config_path, name):
-    """Create runs/<name>_<time>/ and store the config and the run's metadata in it.
+    """Create runs/<name>_<time>/ under defocus_root() with a copy of the config and meta.json.
+
+    meta.json holds the start time, host, SLURM job id and git state.
 
     Args:
         config_path: the config file used, copied into the run folder.
@@ -61,7 +63,6 @@ def new_run(config_path, name):
     """
     run = defocus_root() / "runs" / f"{name}_{time.strftime('%Y%m%d-%H%M%S')}"
     run.mkdir(parents=True)
-    # the exact config, and where/with what code the run happened
     shutil.copy(config_path, run / "config.yaml")
     meta = {"started": time.strftime("%Y-%m-%d %H:%M:%S"), "host": platform.node(),
             "slurm_job": os.environ.get("SLURM_JOB_ID"), **git_state()}

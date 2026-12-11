@@ -9,8 +9,8 @@ def normalise(s, keep_whitespace=False):
 
     Args:
         s: transcription or ground truth.
-        keep_whitespace: if False, all spaces and line breaks are removed; if True, any run of
-            whitespace becomes one space and the ends are stripped.
+        keep_whitespace: if False, all whitespace is removed; if True, each run of whitespace
+            becomes one space and the ends are stripped.
 
     Returns:
         The normalised string.
@@ -21,9 +21,7 @@ def normalise(s, keep_whitespace=False):
 
 
 def char_accuracy(pred, truth, keep_whitespace=False):
-    """Character accuracy: 1 - edit distance / length of the ground truth, clipped at 0.
-
-    Whether whitespace counts is not decided yet, so it is a parameter.
+    """Return max(0, 1 - edit distance / ground-truth length), whitespace removed by default.
 
     Args:
         pred: the model's transcription.
@@ -34,5 +32,5 @@ def char_accuracy(pred, truth, keep_whitespace=False):
         Float in [0, 1]; 1 means an exact match.
     """
     p, t = normalise(pred, keep_whitespace), normalise(truth, keep_whitespace)
-    # Levenshtein distance: insertions, deletions and substitutions all cost 1
+    # insertions, deletions and substitutions all cost 1
     return max(0.0, 1.0 - Levenshtein.distance(p, t) / max(1, len(t)))

@@ -1,9 +1,5 @@
-# Method (d), VLM-feature loss: test photographs deconvolved by the Wiener filter trained by
-# configs/train_d_feature.yaml, with the radius estimated from each photograph, then read by frozen Qwen2-VL-2B.
-# Everything except `name` and `restore` is as in baseline_a.yaml.
-# Not evaluated: training lowered the validation accuracy (best at iteration 0, the ordinary Wiener
-# filter), so no checkpoint was chosen and assets/d_feature/params.json does not exist. Training records:
-# assets/d_feature/training/.
+# d_feature, method (c) ablation with the feature loss (filter of train_d_feature). Not evaluated: training never
+# beat the untrained filter, so assets/d_feature/params.json does not exist. Training records in assets/d_feature/training/.
 name: d_feature
 
 model:
@@ -17,7 +13,7 @@ model:
 
 restore:                              # slot 1: the trained filter (src/restore/learned_wiener.py)
   name: learned_wiener
-  params: assets/d_feature/params.json     # chosen checkpoint, copied from runs/train_d_feature_<time>/params/it<N>.json; relative to the repository
+  params: assets/d_feature/params.json     # relative to the repository; not created (see header)
   radius: estimated
   estimator: psf_backup               # radius estimator: src/<estimator>.estimate_radius
   radius_cache: cache/radii_test_psf_backup.json   # from scripts/estimate_radii.py, relative to DEFOCUS_ROOT
@@ -29,7 +25,7 @@ image:
 
 data:
   split: test
-  camera: blurred                     # "blurred" for (a); "sharp" gives the in-focus reference
+  camera: blurred                     # "blurred" (CAM02) or "sharp" (CAM01)
   steps: null                         # null = all 20 steps
   limit_per_step: null                # null = all 40 images per step
 

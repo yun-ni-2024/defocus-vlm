@@ -1,3 +1,4 @@
+# Quick check of b_ram on six training photographs.
 name: b_ram_smoke
 
 model:
@@ -12,7 +13,7 @@ model:
 restore:
   name: ram
   radius: estimated
-  sigma: 0.01  # provisional until training-set tuning
+  sigma: 0.01
   tile_size: 512
   context: 64
   device: cuda
@@ -23,7 +24,7 @@ image:
 
 data:
   split: train
-  camera: blurred                     # "blurred" for (a); "sharp" gives the in-focus reference
+  camera: blurred                     # "blurred" (CAM02) or "sharp" (CAM01)
   steps: [0, 7, 19]  # light, medium and heavy blur
   sample_numbers: [1]  # one Times and one Verdana per step
 

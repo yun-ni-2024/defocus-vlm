@@ -1,14 +1,12 @@
-"""Ablations side by side: (i) the training loss of (c), (ii) the order of combining the two slots.
+"""Figure 11 of the report: two ablations side by side, (i) the training loss of (c), (ii) how the two slots are combined.
 
-Figure 11 of the report. Writes assets/figures/fig11_ablation.{pdf,png,svg}, one column wide with 10 pt text set by LaTeX in Times
-(mathptmx), as in the other figures.
-  (i)  validation accuracy of (c) Learned Wiener trained with the pixel MSE, the feature MSE and the
-       text loss; the data come from loss_ablation.py (load).
-  (ii) letter accuracy against the defocus step of three ways of combining the filter of (c) with an
-       encoder adapter, all with the text loss: chained (both parts as trained separately, e_cd_text),
-       new filter (the adapter of (d) fixed, a filter trained for it, e2_ctext) and new adapter (the
-       filter fixed, an adapter trained on its output, i.e. (e) Hybrid, e1_ctext); accuracy per step
-       comes from fig07_09_class_steps.py (per_step).
+(i) Validation accuracy of (c) Learned Wiener trained with pixel MSE, feature MSE or the text loss
+(curves from loss_ablation.py). (ii) Letter accuracy per defocus step of three ways to combine the
+filter of (c) with an encoder adapter, all with the text loss: chained (both parts as trained
+separately, e_cd_text), new filter (adapter of (d) fixed, filter trained for it, e2_ctext) and new
+adapter (filter fixed, adapter trained on its output, i.e. (e) Hybrid, e1_ctext); scores from per_step
+in fig07_09_class_steps.py. Writes assets/figures/fig11_ablation.{pdf,png,svg}, one column wide
+(3.28 in), text set by LaTeX in Times (mathptmx) at 10 pt to match the report body.
 
 Run: python src/plot/fig11_ablation.py (from the repository root; needs numpy, matplotlib, rapidfuzz and LaTeX with mathptmx)
 """
@@ -22,7 +20,7 @@ from fig07_09_class_steps import per_step  # noqa: E402  class accuracy per step
 from save import save  # noqa: E402  writes assets/figures/<name>.{pdf,png,svg}
 from loss_ablation import RUNS as LOSS_RUNS, load as load_loss  # noqa: E402  runs and curves of (i)
 
-WIDTH = 3.28      # CVPR column width, in inches
+WIDTH = 3.28      # column width, in inches
 PANEL_H = 0.62    # height of both plot areas, in inches; the figure height follows from it
 LEGEND_I = 0.40   # vertical centre of the legend of (i), as a fraction of its axes
 LEGEND_II = 0.0   # bottom of the legend of (ii), as a fraction of its axes
@@ -35,7 +33,7 @@ COMBOS = {
 
 
 def loss_panel(ax):
-    """Panel (i): validation accuracy while training with each of the three losses.
+    """Draw panel (i): validation accuracy while training with each of the three losses.
 
     Args:
         ax: axes to draw into.
@@ -55,7 +53,7 @@ def loss_panel(ax):
 
 
 def combination_panel(ax):
-    """Panel (ii): letter accuracy per defocus step of the three combination orders.
+    """Draw panel (ii): letter accuracy per defocus step of the three combinations, with bootstrap bands.
 
     Args:
         ax: axes to draw into.
@@ -75,8 +73,8 @@ def combination_panel(ax):
 
 
 def main():
-    """Lay out the two panels side by side in one column and save the PDF."""
-    # LaTeX with mathptmx: the same Times text and maths as the report body, at its 10 pt size
+    """Lay out the two panels side by side in one column and save the figure."""
+    # Times via mathptmx at 10 pt, as in the report body
     plt.rcParams.update({"text.usetex": True, "text.latex.preamble": r"\usepackage{mathptmx}",
                          "font.family": "serif", "font.size": 10})
     y0 = 0.55
@@ -84,7 +82,15 @@ def main():
     fig = plt.figure(figsize=(WIDTH, HEIGHT))
 
     def box(x, y, w, h):
-        """Axes at a position given in inches from the lower left corner of the figure."""
+        """Add axes at a position given in inches from the lower left corner of the figure.
+
+        Args:
+            x, y: lower left corner, in inches.
+            w, h: width and height, in inches.
+
+        Returns:
+            The new axes.
+        """
         return fig.add_axes([x / WIDTH, y / HEIGHT, w / WIDTH, h / HEIGHT])
 
     # both panels share bottom and height

@@ -8,7 +8,7 @@
 *.pth
 *.ckpt
 *.safetensors
-# except the adapter a trained method's final run used
+# except the adapters copied into assets/
 !assets/*/adapter/*.safetensors
 *.bin
 *.tif

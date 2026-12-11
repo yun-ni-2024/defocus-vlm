@@ -1,3 +1,5 @@
+# b_wiener, method (b): Wiener deconvolution with the disc PSF of the radius estimated from each
+# photograph, then the frozen VLM. Result in assets/results/b_wiener/.
 name: b_wiener
 
 model:
@@ -20,7 +22,7 @@ image:
 
 data:
   split: test
-  camera: blurred                     # "blurred" for (a); "sharp" gives the in-focus reference
+  camera: blurred                     # "blurred" (CAM02) or "sharp" (CAM01)
   steps: null                         # null = all 20 steps
   limit_per_step: null                # null = all 40 images per step
 

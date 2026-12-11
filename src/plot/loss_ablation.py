@@ -1,9 +1,8 @@
-"""Validation accuracy while training (c) Learned Wiener with three losses: pixel MSE, feature MSE, text loss.
+"""Training curves of (c) Learned Wiener with three losses (pixel MSE, feature MSE, text loss), panel (i) of Figure 11.
 
-The runs and their curves for panel (i) of Figure 11, used by fig11_ablation.py. All three runs start from the ordinary Wiener filter
-(K = 3e-3) and use the same filter, optimiser and 2,000 iterations; only the loss differs.
-
-Data: assets/d_{pixel,feature,text}/training/<run>/log.csv (rows with a val_accuracy entry).
+Used by fig11_ablation.py. All three runs start from the ordinary Wiener filter (K = 3e-3) and train
+the same filter for 2,000 iterations; only the loss differs.
+Data: assets/d_{pixel,feature,text}/training/<run>/log.csv.
 """
 import csv
 from pathlib import Path
@@ -21,15 +20,15 @@ SMOOTH = 25     # training-loss entries (logged every 10 iterations) in the movi
 
 
 def load(run):
-    """Validation accuracy and training loss of one training run.
+    """Return the validation accuracy and the relative training loss of one run.
 
     Args:
         run: path of the run folder below assets/.
 
     Returns:
-        (val_iters, val_acc, loss_iters, rel_loss): validation accuracy where validation was run, and
-        the training loss smoothed by a moving average and divided by its first smoothed value, so
-        losses of different units share one axis and all start at 1.
+        (val_iters, val_acc, loss_iters, rel_loss): validation accuracy at the iterations where it
+        was logged, and the training loss smoothed by a moving average and divided by its first
+        smoothed value, so losses of different units share one axis and all start at 1.
     """
     with open(ASSETS / run / "log.csv", encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))

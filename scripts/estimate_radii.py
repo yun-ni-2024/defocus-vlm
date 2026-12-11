@@ -1,9 +1,9 @@
-"""Estimate the disc radius of every blurred text photograph of a split once and store the results.
+"""Estimate the disc radius of every blurred text photograph of a split once and cache the results.
 
-Training method (d) needs the estimated radius of every training photograph at every pass over the
-data; the estimator takes a few seconds per photograph, so the radii are computed once here. The
-estimator uses only the photograph and is deterministic, so a cached radius is the same number it
-would give at that moment.
+Training and evaluating the learned Wiener filter (method (c)) needs the radius of every photograph,
+and the estimator takes a few seconds each. It uses only the photograph and is deterministic, so a
+cached radius equals what it would return on the fly. --estimator names the package under src/
+(psf_backup, the power-spectrum estimator, or psf).
 
 Usage (environment activated; CPU only, several processes):
   python scripts/estimate_radii.py train cache/radii_train_psf_backup.json --estimator psf_backup --workers 8
@@ -28,7 +28,7 @@ ESTIMATOR = None  # set in each worker process by init_worker()
 
 
 def init_worker(estimator):
-    """Import the estimator once in each worker process.
+    """Import the estimator once in each worker process and limit it to one thread.
 
     Args:
         estimator: package under src/ that provides estimate_radius(a).
@@ -49,7 +49,7 @@ def estimate_one(path):
     Returns:
         (cache key, estimated radius).
     """
-    # the image exactly as the evaluation reads it (white_percentile does not change the radius)
+    # read as the evaluation reads it (white_percentile does not change the radius anyway)
     return cache_key(path), float(ESTIMATOR(load_tif(path)))
 
 

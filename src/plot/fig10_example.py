@@ -1,13 +1,13 @@
-"""Qualitative example at defocus step 17: four images (figure) and the five transcriptions (table).
+"""Figure 10 and Table 2 of the report: one test photograph at defocus step 17, as images and as transcriptions.
 
-Figure 10 and Table 2 of the report. Writes
-  assets/figures/fig10_example.{pdf,png,svg}   one column wide, four images side by side, labelled (i)-(iv) in 10 pt Times:
-                     (i) the defocused photograph, (ii) the output of (b) Wiener, (iii) the output of
-                     (c) Learned Wiener, (iv) the focused photograph. The images are cropped from the
-                     poster figure assets/inputs/fig10_views.png, which shows this photograph.
-  assets/figures/table2_example.tex           a tabular with a ground-truth row and one row per method (a)-(e), misread characters in red,
-                     read from assets/results/<run>/predictions.csv and aligned to the ground truth with
-                     the same minimal edit alignment as the metric.
+Writes
+  assets/figures/fig10_example.{pdf,png,svg}: four images in a row, (i) the defocused photograph,
+      (ii) the output of (b) Wiener, (iii) the output of (c) Learned Wiener, (iv) the focused
+      photograph, cropped from the composite image assets/inputs/fig10_views.png. One column wide
+      (3.28 in), labels set by LaTeX in Times (mathptmx) at 10 pt to match the report body.
+  assets/figures/table2_example.tex: a tabular with a ground-truth row and one row per method (a)-(e)
+      from assets/results/<run>/predictions.csv, misread characters in red (minimal edit alignment,
+      as in the metric).
 
 Run: python src/plot/fig10_example.py (from the repository root; needs numpy, matplotlib, Pillow, rapidfuzz and LaTeX with mathptmx)
 """
@@ -28,19 +28,18 @@ HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parents[1] / "assets" / "results"
 POSTER = HERE.parents[1] / "assets" / "inputs" / "fig10_views.png"
 FILE = "focusStep_17_timesR_size_30_sample_0011.tif"   # the photograph shown, test step 17
-# crop boxes (left, top, right, bottom) of the four image panels in the poster figure
-# all 413 x 212 pixels, so the four panels are drawn at the same size (a few pixels trimmed from the
-# edges of the first three, which are wider in the poster)
+# crop boxes (left, top, right, bottom) of the four panels in the composite image, all 413 x 212
+# pixels so the panels are drawn at the same size (the first three lose a few edge pixels)
 BOXES = [(7, 132, 420, 344), (457, 132, 870, 344), (908, 132, 1321, 344), (1353, 132, 1766, 344)]
-# table row label -> result run; letters follow the report's method names
+# table row label -> result run (d_text is method (c), c_real_text method (d))
 RUNS = {"(a)": "baseline_a", "(b)": "b_wiener", "(c)": "d_text", "(d)": "c_real_text", "(e)": "e1_ctext"}
 LATEX_SPECIAL = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "%": r"\%", "&": r"\&",
                  "#": r"\#", "_": r"\_", "$": r"\$", "^": r"\^{}", "~": r"\~{}"}
 
 
 def draw_images():
-    """Crop the four panels from the poster figure and lay them out in one row with (i)-(iv)."""
-    # LaTeX with mathptmx: the same Times text as the report body, at its 10 pt size
+    """Crop the four panels from the composite image, lay them out in one row labelled (i)-(iv) and save the figure."""
+    # Times via mathptmx at 10 pt, as in the report body
     plt.rcParams.update({"text.usetex": True, "text.latex.preamble": r"\usepackage{mathptmx}",
                          "font.family": "serif", "font.size": 10})
     poster = Image.open(POSTER).convert("L")
@@ -57,7 +56,7 @@ def draw_images():
 
 
 def marked(pred, truth):
-    """Typeset a prediction with the characters the alignment counts as wrong in red.
+    """Return a prediction typeset in LaTeX with the characters the alignment counts as wrong in red.
 
     Args:
         pred: the model's transcription, lines separated by newlines.
@@ -88,7 +87,7 @@ def marked(pred, truth):
 
 
 def write_table():
-    """Write a tabular with the ground-truth row and one row per method to assets/figures/table2_example.tex."""
+    """Write the ground-truth row and one row per method as a tabular to assets/figures/table2_example.tex."""
     rows, truth = [], None
     for label, run in RUNS.items():
         with open(RESULTS / run / "predictions.csv", encoding="utf-8", newline="") as fh:
@@ -97,7 +96,7 @@ def write_table():
         rows.append(f"{label} & \\texttt{{{marked(rec['prediction'], truth)}}}\\\\")
     head = "Truth & \\texttt{" + " / ".join(truth.split("\n")) + "}\\\\\n\\midrule"
     out = FIGURES / "table2_example.tex"
-    # the whole tabular, so the report can \input it outside an alignment
+    # the whole tabular, so the report can \input it directly
     body = "\\begin{tabular}{@{}ll@{}}\n\\toprule\n" + head + "\n" + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}\n"
     out.write_text(body, encoding="utf-8")
     print("wrote", out)

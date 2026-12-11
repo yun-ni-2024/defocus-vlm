@@ -1,7 +1,7 @@
-"""Training pairs for method (c): which sharp/blurred photographs to train on, and loading them.
+"""Training pairs for method (d): which sharp/blurred photographs to train on, and loading them.
 
-An optional slot-1 restorer (src/restore/) is applied to the blurred photograph before to_pil(),
-as in the evaluation pipeline; E1 uses it to train the adapter on the output of the (d) filter.
+An optional slot-1 restorer (src/restore/) is applied to the blurred photograph before to_pil(), as in
+the evaluation pipeline. Method (e) uses it to train the adapter on the output of the method (c) filter.
 """
 import torch
 from torch.utils.data import DataLoader, Dataset
@@ -14,16 +14,18 @@ def split_pairs(source, steps=None, val_every=10):
     """Choose the training pairs and hold out a validation part.
 
     Args:
-        source: "real" for the photograph pairs of the HDC2021 training set; "simulated" is
-            added later for (c) simulated.
+        source: "real" for the photograph pairs of the HDC2021 training set, the only source
+            implemented.
         steps: iterable of defocus steps to use, or None for all 20.
         val_every: samples whose number is a multiple of this are held out for validation
             (numbers run from 1 to 100 per step and font, so 10 gives 20 pairs per step).
 
     Returns:
         (train, val): two lists of Sample.
+
+    Raises:
+        NotImplementedError: if source is not "real".
     """
-    # only the real pairs exist so far
     if source != "real":
         raise NotImplementedError(f"pair source {source!r} is not implemented yet")
     samples = train_samples(steps=steps)

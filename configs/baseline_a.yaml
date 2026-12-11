@@ -1,5 +1,5 @@
-# Method (a): test photographs go straight into frozen Qwen2-VL-2B.
-# Settings follow the pilot and the GPU check of 2026-11-08.
+# baseline_a, method (a): the frozen Qwen2-VL-2B reads the blurred test photographs as they are.
+# Result in assets/results/baseline_a/.
 name: baseline_a
 
 model:
@@ -19,7 +19,7 @@ image:
 
 data:
   split: test
-  camera: blurred                     # "blurred" for (a); "sharp" gives the in-focus reference
+  camera: blurred                     # "blurred" (CAM02) or "sharp" (CAM01)
   steps: null                         # null = all 20 steps
   limit_per_step: null                # null = all 40 images per step
 

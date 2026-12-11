@@ -1,5 +1,5 @@
-# Sharp reference: the in-focus test photographs go straight into frozen Qwen2-VL-2B.
-# Settings follow the pilot and the GPU check of 2026-11-08.
+# baseline_sharp: the frozen Qwen2-VL-2B reads the in-focus (CAM01) test photographs, as a reference.
+# Result in assets/results/baseline_sharp/.
 name: baseline_sharp
 
 model:

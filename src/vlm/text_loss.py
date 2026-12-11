@@ -1,18 +1,14 @@
-"""Text loss: how unlikely the VLM finds the correct transcription of an image.
+"""Text loss: the cross-entropy of the correct transcription under the VLM, with teacher forcing.
 
-Used by method (d) (the image comes from the trained filter, gradients reach the filter) and by
-method (c) with the text loss (the image is the blurred photograph, gradients reach the LoRA adapter
-of the vision encoder). For an image and its correct text t, the loss is the cross-entropy of t under
-the VLM with
-teacher forcing (the model is shown the prompt, the image and the correct first k tokens, and is
-scored on token k + 1):
+For an image and its correct text t of T tokens, the model sees the prompt, the image and the first
+k correct tokens and is scored on token k + 1:
 
     L = -(1 / T) * sum_k log p(t_k | t_<k, prompt, image)
 
-Unlike the pixel and feature losses, it is measured where the evaluation is measured (on the text the
-model reads), and it does not prefer the average of several possible sharp images: a blurry image
-makes the model unsure, which raises the loss. In bits, the teacher-forced token error rate is at most
-this loss, since a wrongly predicted token has probability at most 1/2.
+Method (c) uses it with gradients flowing into the filter that made the image, method (d) with
+gradients flowing into the LoRA adapter of the vision encoder. Unlike the pixel and feature losses it
+measures what the evaluation measures, the text the model reads. In bits it bounds the
+teacher-forced token error rate from above, since a wrongly predicted token has probability at most 1/2.
 """
 import torch
 import torch.nn.functional as F
@@ -104,7 +100,7 @@ class TextLoss:
         return ce.sum(1) / n
 
     def per_image(self, restored, texts):
-        """Cross-entropy of each correct transcription given its restored image (method (d)).
+        """Cross-entropy of each correct transcription given its restored image (method (c)).
 
         Args:
             restored: tensor (B, h, w) in [0, 1], the filter's output after to_vlm_size().
@@ -119,7 +115,7 @@ class TextLoss:
         return self.score(pix, grid, texts)
 
     def per_image_pil(self, images, texts):
-        """Cross-entropy of each correct transcription given its PIL image (method (c)).
+        """Cross-entropy of each correct transcription given its PIL image (method (d)).
 
         The images go through the real processor, exactly as when the model reads them.
 
@@ -148,7 +144,7 @@ class TextLoss:
         return ce.mean()
 
     def __call__(self, restored, texts):
-        """Training loss of a batch of restored images (method (d)).
+        """Training loss of a batch of restored images (method (c)).
 
         Args:
             restored: tensor (B, h, w) in [0, 1].

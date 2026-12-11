@@ -1,14 +1,14 @@
-"""Slot 1 for method (d): the trained Wiener filter with the radius estimated from the photograph.
+"""Slot 1 for method (c): the trained Wiener filter with the radius estimated from the photograph.
 
-Config:
+Config (e.g. d_text, method (c)):
     restore:
       name: learned_wiener
-      params: assets/d_feature/params.json      # written by training, relative to the repository root
+      params: assets/d_text/params.json         # written by training, relative to the repository root
       estimator: psf_backup                      # radius estimator: src/<estimator>.estimate_radius
       radius_cache: cache/radii_test_psf_backup.json   # optional, relative to DEFOCUS_ROOT
       device: cuda
 
-The filter itself is src/frontend/wiener.py, the same code that was trained.
+The filter is src/frontend/wiener.py, the same code used in training.
 """
 import importlib
 
@@ -25,18 +25,20 @@ def build(params, radius="estimated", estimator="psf_backup", radius_cache=None,
     Args:
         params: parameter file written by training (params/it<N>.json), relative to the repository
             root or absolute.
-        radius: only "estimated" is supported: the radius comes from the photograph alone.
+        radius: must be "estimated" (the radius comes from the photograph alone).
         estimator: package under src/ that provides estimate_radius(a), e.g. "psf_backup".
-        radius_cache: optional cache from scripts/estimate_radii.py, made with the same estimator;
-            photographs found in it are not estimated again (the estimator is deterministic).
-        device: where the filter runs, "cuda" or "cpu".
+        radius_cache: optional cache from scripts/estimate_radii.py made with the same estimator.
+            Photographs found in it are not estimated again (the estimator is deterministic).
+        device: where the filter runs, "cuda" or "cpu" (falls back to the CPU without CUDA).
 
     Returns:
         A callable restorer(a, sample) -> array.
+
+    Raises:
+        ValueError: if radius is not "estimated" or the cache was made by another estimator.
     """
     if radius != "estimated":
         raise ValueError("learned_wiener uses the estimated radius only")
-    # the trained filter
     model = LearnedWiener.load(REPO / params).to(device if torch.cuda.is_available() else "cpu").eval()
     estimate_radius = importlib.import_module(f"src.{estimator}").estimate_radius
     # radii already computed for these photographs, if a cache is given
@@ -51,7 +53,7 @@ def build(params, radius="estimated", estimator="psf_backup", radius_cache=None,
 
         Args:
             a: float image from load_tif().
-            sample: its Sample; only used to look the photograph up in the radius cache.
+            sample: its Sample, only used to look the photograph up in the radius cache.
 
         Returns:
             2-D float32 array of the same shape (to_pil() clips it to [0, 1]).

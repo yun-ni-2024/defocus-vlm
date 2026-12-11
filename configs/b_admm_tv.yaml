@@ -1,3 +1,5 @@
+# b_admm_tv, method (b): ADMM deconvolution with a TV prior and the disc PSF of the estimated radius,
+# then the frozen VLM. Result in assets/results/b_admm_tv/.
 name: b_admm_tv
 
 model:
@@ -23,7 +25,7 @@ image:
 
 data:
   split: test
-  camera: blurred                     # "blurred" for (a); "sharp" gives the in-focus reference
+  camera: blurred                     # "blurred" (CAM02) or "sharp" (CAM01)
   steps: null                         # null = all 20 steps
   limit_per_step: null                # null = all 40 images per step
 

@@ -1,13 +1,12 @@
 """Download the Helsinki Deblur Challenge 2021 data from Zenodo and unpack it.
 
-Two Zenodo records are used:
-  - training set: record 4916176 (version 1.1, 20 zip files, one per defocus step, about 50 GB);
-  - test set:     record 5713637 (version 1.0, 4 zip files, five steps each, about 13 GB).
-Record 4772280 is an older version of the training set with only steps 0-9 and must not be used.
+Zenodo records:
+  training set: record 4916176 (version 1.1, 20 zip files, one per defocus step, about 50 GB)
+  test set:     record 5713637 (version 1.0, 4 zip files, five steps each, about 13 GB)
+Record 4772280 is an older training set with only steps 0-9 and must not be used.
 
-For every zip file the script downloads it (resuming a partial download if one exists), checks its MD5
-checksum against the one Zenodo publishes, extracts it, and deletes the zip once extraction succeeded.
-A file that is already extracted is skipped, so the script can be re-run after an interruption.
+Each zip is downloaded (resuming a partial download), checked against Zenodo's MD5, extracted, and
+deleted. Zips already extracted are skipped, so the script can be re-run after an interruption.
 
 Layout produced under $DEFOCUS_ROOT (default /w/20261/<username>/csc2529):
   data/hdc2021/train/<contents of the training zips>
@@ -43,7 +42,7 @@ def log(msg):
 
 
 def list_zip_files(record_id):
-    """Ask the Zenodo API which zip files a record contains.
+    """List the zip files of a Zenodo record through the Zenodo API.
 
     Args:
         record_id: the Zenodo record number.
@@ -52,11 +51,10 @@ def list_zip_files(record_id):
         A list of dicts with keys "name", "url", "size" (bytes) and "md5", one per zip file,
         sorted by name.
     """
-    # fetch the record's metadata as JSON
     req = urllib.request.Request(API.format(record_id), headers=HEADERS)
     with urllib.request.urlopen(req, timeout=60) as resp:
         record = json.load(resp)
-    # keep only the zip files; the preview images in the record are not needed
+    # keep only the zip files, not the record's preview images
     files = []
     for f in record["files"]:
         if not f["key"].endswith(".zip"):
@@ -73,10 +71,10 @@ def download(url, dest, size, retries=20):
         url: where to download from.
         dest: local path of the (possibly partial) file.
         size: expected size in bytes, used to know when the download is complete.
-        retries: how many times to retry after a network error before giving up.
+        retries: number of attempts before giving up.
 
-    Returns:
-        None. Raises RuntimeError if the file cannot be completed.
+    Raises:
+        RuntimeError: if the file is still incomplete after all attempts.
     """
     for attempt in range(1, retries + 1):
         # resume from the bytes already on disk
@@ -84,7 +82,7 @@ def download(url, dest, size, retries=20):
         if have == size:
             return
         if have > size:
-            # a corrupted partial file: start again
+            # longer than expected, so corrupt: start again
             os.remove(dest)
             have = 0
         headers = dict(HEADERS)
@@ -113,7 +111,7 @@ def download(url, dest, size, retries=20):
 
 
 def md5_of(path):
-    """Compute the MD5 checksum of a file.
+    """Return the MD5 checksum of a file.
 
     Args:
         path: file to read.
@@ -135,8 +133,8 @@ def fetch_record(split, root):
         split: "test" or "train".
         root: the data folder, e.g. /w/20261/<username>/csc2529/data/hdc2021.
 
-    Returns:
-        None. Raises RuntimeError on a checksum mismatch.
+    Raises:
+        RuntimeError: on a checksum mismatch (the zip is removed) or an incomplete download.
     """
     out_dir = os.path.join(root, split)
     tmp_dir = os.path.join(root, "_downloads")
@@ -145,21 +143,19 @@ def fetch_record(split, root):
     files = list_zip_files(RECORDS[split])
     log(f"{split}: {len(files)} zip files, {sum(f['size'] for f in files) / 1e9:.1f} GB in total")
     for f in files:
-        # a marker file records that this zip was fully extracted before
+        # a marker file records that this zip was fully extracted
         marker = os.path.join(out_dir, f".done_{f['name']}")
         if os.path.exists(marker):
             log(f"{f['name']}: already extracted, skipped")
             continue
         zip_path = os.path.join(tmp_dir, f["name"])
-        # download (or resume) the zip
         log(f"{f['name']}: downloading {f['size'] / 1e9:.2f} GB")
         download(f["url"], zip_path, f["size"])
-        # make sure the file is exactly what Zenodo published
         got = md5_of(zip_path)
         if got != f["md5"]:
             os.remove(zip_path)
             raise RuntimeError(f"{f['name']}: MD5 mismatch ({got} != {f['md5']}); the file was removed")
-        # extract, count what came out, then free the space taken by the zip
+        # extract, then free the space taken by the zip
         with zipfile.ZipFile(zip_path) as z:
             names = z.namelist()
             z.extractall(out_dir)
@@ -169,16 +165,15 @@ def fetch_record(split, root):
 
 
 def main():
-    """Read which split to fetch from the command line and fetch it."""
+    """Fetch the split named on the command line (test, train or all; default all)."""
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     if which not in ("test", "train", "all"):
         sys.exit("usage: python3 scripts/download_hdc.py [test|train|all]")
-    # all data lives under $DEFOCUS_ROOT/data/hdc2021; the default is the personal storage folder,
-    # because the home folder holds only about 10 GB
+    # default root is the personal storage folder, because the home folder holds only about 10 GB
     base = os.environ.get("DEFOCUS_ROOT", os.path.join("/w/20261", getpass.getuser(), "csc2529"))
     root = os.path.join(base, "data", "hdc2021")
     log(f"data folder: {root}")
-    # the test set first: it is smaller and is needed for every final number
+    # test set first: it is smaller and needed for every final number
     for split in (["test", "train"] if which == "all" else [which]):
         fetch_record(split, root)
     log("all done")

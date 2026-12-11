@@ -1,9 +1,9 @@
-"""Letter and digit scores of evaluation results (src/eval/char_classes.py).
+"""Print letter and digit scores of evaluation results as a CSV table (src/eval/char_classes.py).
 
-Reads predictions.csv of each given result folder and prints a CSV table to standard output:
-one row per method, group of steps and character class. By default the score is the character
-accuracy split into letters and digits (mean over the steps of a group, as the evaluation averages);
-with --f1 it is recall, precision and F1. Runs on a laptop, no GPU or model needed.
+Reads predictions.csv of each result folder and writes one row per method, group of steps and
+character class to standard output. The default score is the character accuracy of each class,
+averaged over the steps of a group as the evaluation does; --f1 gives recall, precision and F1
+instead. No GPU or model needed.
 
 Usage:
   python scripts/char_classes.py assets/results/baseline_a assets/results/c_real assets/results/d_text
@@ -22,7 +22,7 @@ from src.eval.char_classes import (CLASSES, accuracy_per_image, accuracy_per_ste
 
 
 def parse_groups(text):
-    """Parse a list of step ranges.
+    """Parse a comma-separated list of step ranges.
 
     Args:
         text: e.g. "0-4,5-14,15-19"; a single number is a group of one step.
@@ -44,9 +44,6 @@ def print_accuracy(folders, groups_text, out):
         folders: result folders (pathlib.Path).
         groups_text: the --groups argument, or None for one group per step.
         out: csv.writer.
-
-    Returns:
-        None.
     """
     out.writerow(["method", "steps", "class", "images", "accuracy"])
     for folder in folders:
@@ -64,7 +61,7 @@ def print_accuracy(folders, groups_text, out):
 
 
 def main():
-    """Count, group and print the table."""
+    """Parse the arguments, score every result folder and print the table."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("results", nargs="+", help="result folders, each with a predictions.csv")
     ap.add_argument("--groups", default=None, help="step ranges such as 0-4,5-14,15-19 (default: each step)")

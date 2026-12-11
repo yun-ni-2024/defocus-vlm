@@ -1,10 +1,10 @@
-"""Learnable Wiener deconvolution with an estimated disc radius (method (d)).
+"""Learned Wiener deconvolution with an estimated disc radius (method (c)).
 
 For a blurred photograph y with estimated radius r_hat, the filter computes
 
     r      = s(r_hat) * r_hat                                  (radius correction)
     X_hat  = conj(H_r) Y / (|H_r|^2 + K(f; r))                  (Wiener filter)
-    K      = exp(g(u, r)),   u = r * |f|                         (frequency-dependent regularisation)
+    K      = exp(g(u, r)),   u = r * |f|                         (frequency-dependent regularization)
 
 where Y and H_r are the 2-D FFTs of y and of the disc PSF of radius r, and |f| is the frequency in
 cycles per pixel. The learned parameters are two tables on fixed grids:
@@ -12,12 +12,11 @@ cycles per pixel. The learned parameters are two tables on fixed grids:
     log_k[b, m]   value of g at radius bin b and frequency knot u_m   (n_bins x n_knots)
     log_scale[b]  log of the radius correction s at radius bin b        (n_bins)
 
-Between grid points both are interpolated linearly (in log r across bins, in u across knots); outside
-the grid the nearest edge value is used. With log_k = log(k0) everywhere and log_scale = 0 the filter
-is the ordinary Wiener filter with constant K = k0.
+Both are interpolated linearly between grid points (in log r across bins, in u across knots) and
+take the nearest edge value outside the grid. With log_k = log(k0) everywhere and log_scale = 0 the
+filter is the ordinary Wiener filter with constant K = k0.
 
-The same class is used for training (torch, on the GPU) and at test time (src/restore/learned_wiener.py),
-so both compute exactly the same thing.
+Training and test time (src/restore/learned_wiener.py) use this same class.
 """
 import json
 import math
@@ -45,7 +44,7 @@ def knot_grid(u_max, count):
     """Frequency knots u = r * |f|, evenly spaced from 0 to u_max.
 
     Args:
-        u_max: largest knot; beyond it the last value is kept.
+        u_max: largest knot (beyond it the last value is kept).
         count: number of knots.
 
     Returns:
@@ -55,7 +54,7 @@ def knot_grid(u_max, count):
 
 
 def bin_weights(r, centres):
-    """Linear interpolation weights of each radius over the radius bins, in log r.
+    """Return linear interpolation weights of each radius over the radius bins, in log r.
 
     Args:
         r: tensor (B,) of radii in pixels.
@@ -79,15 +78,15 @@ def bin_weights(r, centres):
 
 
 def interp_knots(u, knots, values):
-    """Piecewise-linear interpolation of one curve per image, evaluated at many frequencies.
+    """Evaluate one piecewise-linear curve per image at many frequencies.
 
     Args:
         u: tensor (B, ...) of frequency coordinates u = r * |f|.
         knots: tensor (n_knots,) of increasing knot positions, starting at 0.
-        values: tensor (B, n_knots): the curve of each image at the knots.
+        values: tensor (B, n_knots), the curve of each image at the knots.
 
     Returns:
-        Tensor shaped like u: the interpolated values; beyond the last knot the last value.
+        Tensor shaped like u. Beyond the last knot the last value is used.
     """
     shape = u.shape
     u = u.reshape(shape[0], -1).clamp(0, knots[-1].item())
@@ -102,11 +101,11 @@ def interp_knots(u, knots, values):
 
 
 def disc_psf(r, shape):
-    """Uniform disc PSFs centred at pixel (0, 0) with wrap-around, ready for the FFT.
+    """Return uniform disc PSFs centred at pixel (0, 0) with wrap-around, ready for the FFT.
 
-    The disc has value 1 inside radius r and 0 outside; a pixel at distance d from the centre takes
-    the weight clamp(r + 0.5 - d, 0, 1), a linear approximation of the fraction of its area inside the
-    circle. The soft edge makes the PSF differentiable in r.
+    A pixel at distance d from the centre gets weight clamp(r + 0.5 - d, 0, 1), a linear
+    approximation of the fraction of its area inside the circle. The soft edge makes the PSF
+    differentiable in r.
 
     Args:
         r: tensor (B,) of radii in pixels.
@@ -128,7 +127,7 @@ def disc_psf(r, shape):
 
 
 class LearnedWiener(nn.Module):
-    """Wiener filter with a learned regularisation K(f; r) and a learned radius correction s(r)."""
+    """Wiener filter with a learned regularization K(f; r) and a learned radius correction s(r)."""
 
     def __init__(self, radius_bins, u_knots, init_k=3e-3, pad=256, log_k_limits=(-13.8, 2.3),
                  log_scale_limit=0.2):
@@ -138,11 +137,10 @@ class LearnedWiener(nn.Module):
             radius_bins: increasing list of radius-bin centres in pixels.
             u_knots: increasing list of frequency knots u = r * |f|, starting at 0.
             init_k: the constant K the filter starts from.
-            pad: pixels of reflection padding on every side before the FFT; must exceed the
-                largest radius so that the blur of the border does not wrap around.
-            log_k_limits: (low, high) range that log K is kept in after each update
-                (default: K between 1e-6 and 10).
-            log_scale_limit: |log s| is kept below this after each update (0.2: radius within +-22 %).
+            pad: pixels of reflection padding on every side before the FFT. Must exceed the
+                largest radius so the blur of the border does not wrap around.
+            log_k_limits: (low, high) range of log K after each update (default K in 1e-6 to 10).
+            log_scale_limit: bound on |log s| after each update (0.2 keeps the radius within +-22 %).
         """
         super().__init__()
         # fixed grids, stored with the module so they move to the GPU with it
@@ -175,7 +173,7 @@ class LearnedWiener(nn.Module):
             r_hat: tensor (B,) of estimated disc radii in pixels.
 
         Returns:
-            Tensor (B, H, W), float32: the restored images (not clipped).
+            Tensor (B, H, W), float32, the restored images (not clipped).
         """
         b, h, w = y.shape
         # reflection padding keeps the border from wrapping around in the FFT
@@ -199,12 +197,12 @@ class LearnedWiener(nn.Module):
 
     @torch.no_grad()
     def project(self):
-        """Keep the parameters inside their allowed ranges; called after every optimiser step."""
+        """Clamp the parameters to their allowed ranges. Called after every optimizer step."""
         self.log_k.clamp_(*self.log_k_limits)
         self.log_scale.clamp_(-self.log_scale_limit, self.log_scale_limit)
 
     def to_dict(self):
-        """Everything needed to rebuild the filter, as plain lists.
+        """Return everything needed to rebuild the filter, as plain lists.
 
         Returns:
             Dict that json.dump() can write.
@@ -219,7 +217,7 @@ class LearnedWiener(nn.Module):
                 "log_scale_limit": self.log_scale_limit}
 
     def save(self, path):
-        """Write the parameters as a JSON file.
+        """Write the filter as a JSON file.
 
         Args:
             path: output file.

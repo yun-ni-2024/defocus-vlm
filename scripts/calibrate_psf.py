@@ -1,4 +1,15 @@
-"""Estimate and cross-validate the disc radius of all 20 HDC2021 training steps."""
+"""Calibrate the disc radius of all 20 defocus steps from the line targets (src/psf/calibration.py).
+
+Each distinct CAM02 line target (LSF_X, LSF_Y) is fitted two ways: as a thin line blurred by a disc,
+and as the CAM01 line profile blurred by a disc, which accounts for the line's finite width. The
+paired fit is chosen for a step if, with one target left out at a time, it explains the held-out
+target better by at least 0.002 of its variation. The black-dot PSF photographs then check the
+chosen radius against 0.7 and 1.3 times it.
+
+Usage: python scripts/calibrate_psf.py --data-root <HDC2021 folder> [--output F] [--diagnostics F]
+Writes the radius table (default assets/radius_table.json) and the per-step diagnostics
+(default assets/radius_validation.json).
+"""
 import argparse
 import hashlib
 import json
@@ -19,10 +30,29 @@ MIN_PAIRED_GAIN = 0.002
 
 
 def digest(path):
+    """Return the SHA-256 of a file, to recognise copies of the same photograph.
+
+    Args:
+        path: file to hash.
+
+    Returns:
+        Digest bytes.
+    """
     return hashlib.sha256(path.read_bytes()).digest()
 
 
 def summarize(fits):
+    """Combine line fits into one radius: the median over the usable fits.
+
+    A fit is usable if it explains at least MIN_LINE_FIT of the line variation and did not stop at
+    the 280 px end of the search grid. If none is usable, all fits are used.
+
+    Args:
+        fits: dicts from fit_line() with "radius" and "explained_fraction".
+
+    Returns:
+        Radius in pixels.
+    """
     usable = [
         fit["radius"] for fit in fits
         if fit["explained_fraction"] >= MIN_LINE_FIT and fit["radius"] < 280
@@ -31,6 +61,16 @@ def summarize(fits):
 
 
 def measure_step(root, step):
+    """Calibrate one step: fit its line targets, choose the fit variant, check the dot and flag problems.
+
+    Args:
+        root: HDC2021 folder containing train/.
+        step: defocus step, 0 to 19.
+
+    Returns:
+        Dict with the chosen radius (px), the chosen variant, both candidate radii, held-out scores,
+        a heuristic confidence label, flags, and the per-fold, per-dot and per-line details.
+    """
     targets, dots, seen_lines, seen_dots = [], [], {}, set()
     for font in ("Times", "Verdana"):
         folder = root / "train" / f"step{step}" / font
@@ -55,7 +95,7 @@ def measure_step(root, step):
             seen_dots.add(key)
             dots.append((font, dot, indices))
 
-    # Each candidate is estimated with the evaluated CAM02 target excluded.
+    # leave one out: each variant's radius comes from the other targets, then is scored on the held-out one
     variants = (CAM02_ONLY, PAIRED)
     folds = []
     for index, held in enumerate(targets):
@@ -111,11 +151,18 @@ def measure_step(root, step):
 
 
 def write_json(path, data):
+    """Write data as indented JSON, creating the parent folder.
+
+    Args:
+        path: output file.
+        data: JSON-serialisable object without NaN.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
 def main():
+    """Parse the arguments, calibrate every step and write the table and the diagnostics."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, required=True, help="HDC2021 directory containing train/")
     parser.add_argument("--output", type=Path, default=REPO / "assets/radius_table.json")

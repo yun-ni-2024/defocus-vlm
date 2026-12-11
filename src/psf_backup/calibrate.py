@@ -13,11 +13,11 @@ Model of the blurred cross-section p(y) inside a window around the line:
 
     p(y) = background(y) - depth * g_r(y - y0),     g_r = k * L_r
 
-where background is a low-order polynomial (vignetting makes the paper brightness vary by more than
-the dip itself at large steps), k is the sharp line's absorption profile and y0 the line's position
-in the blurred photograph (the two cameras are not perfectly aligned). For fixed (r, y0) the model is
-linear in the background coefficients and the depth, so they are solved by least squares; r and y0
-are found by grid search, first coarse, then fine.
+where background is a low-order polynomial (at large steps vignetting changes the paper brightness
+by more than the dip itself), k is the sharp line's absorption profile and y0 the line's position in
+the blurred photograph (the two cameras are not perfectly aligned). For fixed (r, y0) the model is
+linear in the background coefficients and the depth, which are solved by least squares. r and y0
+are found by a coarse, then a fine grid search.
 """
 import numpy as np
 import tifffile
@@ -41,7 +41,7 @@ def load_target(path, axis_along, margin=380):
 
 
 def straighten(a, tilt):
-    """Shift each column so that a tilted line becomes level.
+    """Resample each column so that a tilted line becomes level.
 
     Args:
         a: target array from load_target() (line along the columns).
@@ -77,7 +77,7 @@ def cross_section(path, axis_along, margin=380, tilt=0.0):
 
 
 def line_tilt(a, k, centre, r=None, segments=8):
-    """Measure how much a line's position changes along its length.
+    """Measure the line's tilt, the change of its position along its length.
 
     Args:
         a: target array from load_target().
@@ -107,7 +107,7 @@ def line_tilt(a, k, centre, r=None, segments=8):
 
 
 def disc_lsf(r, offset=0.0):
-    """Pixel-integrated half-circle line spread function of a uniform disc.
+    """Return the line spread function of a uniform disc (a half circle), integrated over pixels.
 
     Args:
         r: disc radius in pixels.
@@ -121,7 +121,14 @@ def disc_lsf(r, offset=0.0):
     x = np.arange(-n, n + 1, dtype=np.float64)
 
     def antiderivative(u):
-        """Integral of 2 sqrt(r^2 - t^2) / (pi r^2) from 0 to u, with u clipped to [-r, r]."""
+        """Return the integral of 2 sqrt(r^2 - t^2) / (pi r^2) from 0 to u.
+
+        Args:
+            u: upper limits in pixels, clipped to [-r, r].
+
+        Returns:
+            Array of the same shape as u.
+        """
         u = np.clip(u, -r, r)
         return (u * np.sqrt(r * r - u * u) + r * r * np.arcsin(u / r)) / (np.pi * r * r)
 
@@ -131,7 +138,7 @@ def disc_lsf(r, offset=0.0):
 
 
 def line_kernel(sharp, half_width=30, degree=4, centre=None):
-    """Absorption profile of the line in the in-focus photograph.
+    """Measure the line's absorption profile in the in-focus photograph.
 
     Args:
         sharp: cross-section of the in-focus photograph (from cross_section()).
@@ -160,7 +167,15 @@ def line_kernel(sharp, half_width=30, degree=4, centre=None):
 
 
 def _polynomial_basis(n, degree):
-    """Columns 1, t, t^2, ... on n points with t scaled to [-1, 1]."""
+    """Return the polynomial design matrix with columns 1, t, t^2, ... and t spanning [-1, 1].
+
+    Args:
+        n: number of points.
+        degree: highest power.
+
+    Returns:
+        Array of shape (n, degree + 1).
+    """
     t = np.linspace(-1, 1, n)
     return np.vander(t, degree + 1, increasing=True)
 
@@ -183,10 +198,10 @@ def fit_radius(blurred, k, centre_guess, search=150, window=380, degree=4,
         fine_step: radius step of the fine search around the coarse optimum.
 
     Returns:
-        Dict with r (best radius), y0 (line centre), depth, ink (depth times the area of g
-        divided by the paper level: about 1 when the blurred photograph keeps the line's total
-        darkness), rms (residual), the curve of residual against radius from the coarse search,
-        and the fitted model on the window.
+        Dict with r (best radius), y0 (line centre), depth, ink (depth relative to the paper
+        level, about 1 when the blurred photograph keeps the line's total darkness), rms
+        (residual), radii and curve (RMS residual per radius of the coarse search), window
+        (lo, hi), data (the fitted window), model and background (fits on the window).
     """
     lo, hi = centre_guess - window, centre_guess + window + 1
     p = blurred[lo:hi]
@@ -198,7 +213,16 @@ def fit_radius(blurred, k, centre_guess, search=150, window=380, degree=4,
     base = float(p_res @ p_res)
 
     def evaluate(r, offset):
-        """Best residual over all integer centres for one radius and sub-pixel offset."""
+        """Return the best fit over all integer centres for one radius and sub-pixel offset.
+
+        Args:
+            r: disc radius in pixels.
+            offset: sub-pixel shift of the disc centre.
+
+        Returns:
+            (rss, shift, depth, g_row, g_area): residual sum of squares, best centre shift from
+            centre_guess, line depth, the placed line profile and its area.
+        """
         lsf, start = disc_lsf(max(r, 1e-3), offset)
         g = np.convolve(k, lsf)                      # blurred line profile, unit-area kernel
         g_start = start - (len(k) - 1) // 2          # index of g[0] relative to the line centre
@@ -230,7 +254,7 @@ def fit_radius(blurred, k, centre_guess, search=150, window=380, degree=4,
             if best is None or res[0] < best[0][0]:
                 best = (res, r, off)
     (rss, shift, depth, g_row, g_area), r, off = best
-    # fitted background and model, for plotting and checks
+    # fitted background and model, for plots and checks
     design = np.column_stack([P, -g_row])
     coef, *_ = np.linalg.lstsq(design, p, rcond=None)
     model = design @ coef

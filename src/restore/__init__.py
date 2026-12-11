@@ -14,8 +14,8 @@ selects a method with
 
 and `restore: null` (the default) leaves the slot empty.
 
-Test-time methods must use only the photograph itself. `sample` is passed so that reference
-methods, such as deconvolution with the calibrated PSF of the right step, can read `sample.step`.
+Test-time methods use only the photograph. `sample` is passed so that reference methods, such as
+deconvolution with the calibrated radius of the right step, can read `sample.step`.
 """
 import importlib
 

@@ -1,15 +1,14 @@
-"""Training loop for method (c): LoRA on the vision encoder.
+"""Training loop for method (d): LoRA on the vision encoder of the otherwise frozen VLM.
 
-Two losses, selected by the config's `loss` (default feature):
-  feature: feature distillation (src/adapt/distill.py): the visual tokens of the adapted encoder
+The config's `loss` selects the objective (default feature):
+  feature: feature distillation (src/adapt/distill.py), the visual tokens of the adapted encoder
            reading the blurred photograph against those of the original encoder reading the sharp one.
-  text:    cross-entropy of the correct transcription under the VLM with the adapter, reading the
+  text:    cross-entropy of the correct transcription under the VLM with the adapter reading the
            blurred photograph (src/vlm/text_loss.py); the sharp photograph is not used.
-Everything else is the same for both.
 
-An optional `restore` section (the slot-1 format of the evaluation configs, src/restore/) puts a
-fixed image-processing step before the VLM, at training and at validation: E1 trains the adapter on
-the output of the (d) filter. Without it the adapter reads the blurred photographs, as in (c).
+An optional `restore` section (slot-1 format of the evaluation configs) puts a fixed image-processing
+step before the VLM at training and validation. Method (e) uses it to train the adapter on the output
+of the method (c) filter.
 """
 import csv
 import time
@@ -85,16 +84,18 @@ def learning_rate(it, base, warmup):
 
 
 def train(cfg, run):
-    """Train a LoRA adapter as the config says and write everything into the run folder.
+    """Train a LoRA adapter as the config says and write the results into the run folder.
 
-    Writes into `run`:
-      log.csv: iteration, training loss, learning rate, validation accuracy, seconds since start
-      val/it<N>.csv: the validation predictions at iteration N (N = 0 is the original encoder)
-      adapters/it<N>/: the adapter at iteration N, loadable as model.lora in an evaluation config
+    Writes log.csv (iteration, loss, learning rate, validation accuracy, seconds), val/it<N>.csv
+    (validation predictions; N = 0 is the original encoder) and adapters/it<N>/ (loadable as
+    model.lora in an evaluation config).
 
     Args:
-        cfg: the training config (see configs/train_c_real.yaml).
+        cfg: the training config (e.g. configs/train_c_real_text_8k.yaml).
         run: the run folder created by new_run().
+
+    Raises:
+        ValueError: if the config's loss is not "feature" or "text".
     """
     m, d, lo, t, v = cfg["model"], cfg["data"], cfg["lora"], cfg["train"], cfg["validation"]
     torch.manual_seed(t["seed"])
@@ -116,10 +117,9 @@ def train(cfg, run):
     print(f"trainable parameters: {sum(p.numel() for p in params) / 1e6:.2f} M", flush=True)
     opt = torch.optim.AdamW(params, lr=t["learning_rate"], weight_decay=0.0)
 
-    # optional fixed slot 1 (E1: the (d) filter); it runs in the loading processes, on the CPU
+    # optional fixed slot 1 (method (e): the method (c) filter); it runs in the loading processes, on the CPU
     restorer = build_restorer(cfg.get("restore"))
     slot1 = (cfg.get("restore") or {}).get("name", "none")
-    # training and validation pairs
     train_set, val_set = split_pairs(d["source"], d.get("steps"), d["val_every"])
     print(f"{len(train_set)} training pairs, {len(val_set)} validation pairs, slot 1: {slot1}", flush=True)
     batches = endless_batches(train_set, cfg["image"], t["batch_size"], t["seed"], t.get("workers", 0),
@@ -162,7 +162,6 @@ def train(cfg, run):
     checkpoint(0, None, None)
 
     for it in range(1, t["iterations"] + 1):
-        # learning-rate schedule
         lr = learning_rate(it, t["learning_rate"], t["warmup"])
         for g in opt.param_groups:
             g["lr"] = lr

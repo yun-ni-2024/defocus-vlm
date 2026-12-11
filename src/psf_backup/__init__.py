@@ -1,8 +1,8 @@
-"""Local backup of the physics deliverables.
+"""Blind disc radius from a photograph's power spectrum, and per-step calibration from line targets.
 
-calibrate.py measures the disc radius of every step from the calibration targets (backup of task 1);
-estimate.py estimates the radius of a single photograph (backup of task 2), with the interface of
-task 2:
+calibrate.py fits the disc radius of each defocus step to the HDC2021 line targets. estimate.py
+estimates the radius of one photograph blindly; methods (c) and (e) use it directly and method (b)
+through src.psf:
 
     from src.psf_backup import estimate_radius
     r = estimate_radius(a)

@@ -1,10 +1,9 @@
 """Letter and digit scores of transcriptions (the training set has no digits, the test set does).
 
-Main measure: the evaluation's character accuracy (metrics.char_accuracy) split by class.
-The ground truth and the prediction, with whitespace removed, are aligned by edit distance; every
-edit is charged to one class: a substituted or deleted character to the class of the ground-truth
-character, an inserted character to its own class (an inserted character that is neither a letter
-nor a digit, e.g. punctuation, is charged to neither). Per image and class:
+Main measure: the character accuracy of metrics.char_accuracy split by class. The ground truth and
+the prediction, whitespace removed, are aligned by one minimal edit sequence. A substitution or
+deletion is charged to the class of the ground-truth character, an insertion to the class of the
+inserted character (inserted punctuation is charged to neither). Per image and class:
 
     accuracy = max(0, 1 - errors of the class / ground-truth characters of the class)
 
@@ -17,9 +16,9 @@ Secondary measure: recall, precision and F1 per class, from difflib matching blo
     precision = matched predicted characters / predicted characters
     F1        = 2 * recall * precision / (recall + precision)
 
-Recall alone can be raised by writing many characters of a class: under heavy blur the frozen VLM
-writes coordinate-like strings such as "(181,187),(807,484)", some of whose digits match by chance.
-Predicted characters that are not digits (letters and punctuation) count as letters.
+Recall alone rewards writing many characters of a class: under heavy blur the frozen VLM writes
+coordinate-like strings such as "(181,187),(807,484)" whose digits sometimes match by chance.
+Here predicted characters that are not digits (letters and punctuation) count as letters.
 """
 import csv
 import difflib
@@ -32,7 +31,7 @@ CLASSES = ("digits", "letters")
 
 
 def match_masks(pred, truth):
-    """Mark each ground-truth and each predicted character as matched or not.
+    """Mark each ground-truth and each predicted character as matched or not (difflib blocks).
 
     Args:
         pred: the model's transcription.
@@ -44,7 +43,7 @@ def match_masks(pred, truth):
     """
     t, p = normalise(truth), normalise(pred)
     t_mask, p_mask = [False] * len(t), [False] * len(p)
-    # autojunk=False: with the default, frequent characters of long strings are ignored when matching
+    # autojunk=False: otherwise frequent characters of long strings are ignored when matching
     for block in difflib.SequenceMatcher(None, t, p, autojunk=False).get_matching_blocks():
         for k in range(block.size):
             t_mask[block.a + k] = True
@@ -67,7 +66,7 @@ def read_mask(pred, truth):
 
 
 def char_class(c):
-    """Class of one character.
+    """Return the class of one character.
 
     Args:
         c: a single non-whitespace character.
@@ -80,7 +79,7 @@ def char_class(c):
 
 
 def image_counts(pred, truth):
-    """Counts of one image, per class.
+    """Count matched and total characters of one image, per class.
 
     Args:
         pred: the model's transcription.
@@ -103,10 +102,10 @@ def image_counts(pred, truth):
 
 
 def counts_per_image(predictions_csv):
-    """Counts of each image of an evaluation run.
+    """Count matched and total characters of each image of an evaluation run.
 
-    Needed for confidence intervals, which resample images rather than characters (the characters
-    of one image are not independent).
+    Confidence intervals resample images rather than characters, because the characters of one
+    image are not independent.
 
     Args:
         predictions_csv: path to the predictions.csv of an evaluation run (columns step, truth,
@@ -122,7 +121,7 @@ def counts_per_image(predictions_csv):
 
 
 def counts_per_step(predictions_csv):
-    """Counts per step and class.
+    """Sum the per-image counts per step and class.
 
     Args:
         predictions_csv: path to the predictions.csv of an evaluation run.
@@ -160,7 +159,7 @@ def group_counts(counts, groups):
 
 
 def scores(n):
-    """Recall, precision and F1 from the four counters.
+    """Return recall, precision and F1 from the four counters.
 
     Args:
         n: [truth_matched, truth_total, pred_matched, pred_total].
@@ -178,7 +177,7 @@ def scores(n):
 
 
 def class_accuracy(pred, truth):
-    """Character accuracy of one image, split into digits and letters.
+    """Return the character accuracy of one image, split into digits and letters.
 
     Args:
         pred: the model's transcription.
@@ -200,7 +199,7 @@ def class_accuracy(pred, truth):
 
 
 def accuracy_per_image(predictions_csv):
-    """Letter and digit accuracy of each image of an evaluation run.
+    """Return the letter and digit accuracy of each image of an evaluation run.
 
     Args:
         predictions_csv: path to the predictions.csv of an evaluation run.
@@ -214,7 +213,7 @@ def accuracy_per_image(predictions_csv):
 
 
 def accuracy_per_step(images):
-    """Mean accuracy per step and class, as the evaluation averages its accuracy.
+    """Average the per-image accuracy per step and class.
 
     Args:
         images: list from accuracy_per_image().

@@ -1,4 +1,4 @@
-"""Pretrained DeepInverse RAM with a uniform-disc blur operator."""
+"""Deconvolution with DeepInverse's pretrained RAM given a uniform-disc blur operator, method (b)."""
 import json
 import math
 
@@ -13,7 +13,21 @@ from src.utils.run import REPO
 
 @torch.inference_mode()
 def deconvolve(a, radius, model, blur_fft, sigma, tile_size, context, device):
-    """Reconstruct full-resolution tiles and keep each tile’s centre."""
+    """Deconvolve the photograph with RAM tile by tile, keeping only each tile's centre.
+
+    Args:
+        a: 2-D float image from load_tif().
+        radius: disc radius in pixels.
+        model: RAM.
+        blur_fft: the deepinv BlurFFT class, used to build each tile's blur operator.
+        sigma: noise level passed to RAM.
+        tile_size: side of each output tile in pixels.
+        context: pixels of context beyond the kernel half-width on each side of a tile.
+        device: torch device for the computation.
+
+    Returns:
+        2-D float32 array of the same shape (the input unchanged if the radius is 0.5 or less).
+    """
     kernel = disc_kernel(radius)
     if kernel.shape == (1, 1):
         return np.asarray(a, dtype=np.float32)
@@ -29,8 +43,8 @@ def deconvolve(a, radius, model, blur_fft, sigma, tile_size, context, device):
         for x in range(0, width, tile_size):
             w = min(tile_size, width - x)
             patch = padded[..., y:y + h + 2 * halo, x:x + w + 2 * halo]
-            # RAM uses four spatial scales. Pad before constructing the blur
-            # operator so it sees the same dimensions as the model.
+            # pad to a multiple of 16 for RAM's four scales, before building the blur operator so
+            # both see the same size
             extra_h = -patch.shape[-2] % 16
             extra_w = -patch.shape[-1] % 16
             patch = F.pad(patch, (0, extra_w, 0, extra_h), mode="reflect")
@@ -43,7 +57,22 @@ def deconvolve(a, radius, model, blur_fft, sigma, tile_size, context, device):
 
 
 def build(radius="estimated", sigma=0.01, tile_size=512, context=64, device="cuda"):
-    """Create a RAM restorer with blind or calibrated blur radii."""
+    """Create the RAM restorer.
+
+    Args:
+        radius: "estimated" (from the photograph, src.psf.estimate_radius) or "calibrated"
+            (per-step value from assets/radius_table.json).
+        sigma: noise level passed to RAM, in [0, 1].
+        tile_size: side of each output tile in pixels, at least 32.
+        context: pixels of context beyond the kernel half-width, at least 16.
+        device: torch device for the computation.
+
+    Returns:
+        A callable restorer(a, sample) -> array.
+
+    Raises:
+        ValueError: if an argument is invalid.
+    """
     if radius not in ("estimated", "calibrated"):
         raise ValueError("radius must be 'estimated' or 'calibrated'")
     if not math.isfinite(sigma) or not 0 <= sigma <= 1:
@@ -62,6 +91,15 @@ def build(radius="estimated", sigma=0.01, tile_size=512, context=64, device="cud
         table = json.loads((REPO / "assets/radius_table.json").read_text())["radius"]
 
     def restore(a, sample):
+        """Deconvolve one photograph with the estimated or calibrated radius.
+
+        Args:
+            a: float image from load_tif().
+            sample: its Sample; only sample.step is read, for the calibrated radius.
+
+        Returns:
+            2-D float32 array of the same shape.
+        """
         r = estimate_radius(a) if table is None else float(table[str(sample.step)])
         return deconvolve(a, r, model, BlurFFT, sigma, tile_size, context, device)
 

@@ -1,18 +1,18 @@
-"""Check which training loss agrees with reading accuracy, before training with it.
+"""Check which training loss agrees with reading accuracy for saved learned Wiener filters (method (c)).
 
-For a few saved filters of method (d) (e.g. the starting point and the end of the feature and pixel
-runs), every validation photograph is restored and three losses are computed per image:
+Each given filter restores every validation photograph, and three losses are computed per image:
   pixel:   MSE to the sharp photograph after a gain and offset (src/frontend/train.py, pixel_loss)
   feature: MSE of the visual tokens to those of the sharp photograph (feature_loss)
   text:    cross-entropy of the correct transcription (src/vlm/text_loss.py)
-They are compared with the reading accuracy stored in the run's val/it<N>.csv:
-  - across filters: does the loss rank the filters as the accuracy does?
-  - across images: Spearman correlation of the per-image loss with the per-image accuracy.
+They are compared with the reading accuracy stored in the run's val/it<N>.csv: across filters
+(mean loss against mean accuracy), across images (Spearman correlation), and per image (whether
+the loss and the accuracy change in agreeing directions relative to the first filter).
 
 Usage (environment activated, on a GPU):
   python scripts/audit_losses.py configs/train_d_feature.yaml out.csv \
       start=runs/train_d_feature_X:it0 feature=runs/train_d_feature_X:it2000 pixel=runs/train_d_pixel_Y:it2000
-Run folders are relative to DEFOCUS_ROOT; out.csv (per-image values) is written under DEFOCUS_ROOT.
+Each filter is label=run_folder:iteration, run folders relative to DEFOCUS_ROOT. out.csv (per-image
+values) is written under DEFOCUS_ROOT.
 """
 import csv
 import pathlib
@@ -48,10 +48,9 @@ def spearman(a, b):
 
 
 def main():
-    """Compute the three losses for every filter and validation image and report the agreement."""
+    """Compute the three losses for every filter and validation image, write them and print the agreement."""
     cfg = load_config(sys.argv[1])
     out_path = defocus_root() / sys.argv[2]
-    # filters to audit: label=run_folder:iteration
     filters = []
     for arg in sys.argv[3:]:
         label, rest = arg.split("=")
@@ -71,7 +70,7 @@ def main():
     rows = []
     for label, run, it in filters:
         model = LearnedWiener.load(run / "params" / f"{it}.json").to(dev)
-        # the accuracy of this filter on each validation image, as measured during training
+        # this filter's accuracy on each validation image, as measured during training
         with open(run / "val" / f"{it}.csv") as f:
             acc = {(int(r["step"]), r["font"], int(r["number"])): float(r["accuracy"]) for r in csv.DictReader(f)}
         for s in val:
@@ -79,7 +78,6 @@ def main():
                 sharp = to_vlm_size(torch.from_numpy(load_tif(s.sharp, wp))[None].to(dev), ls)
                 blurred = torch.from_numpy(load_tif(s.blurred, wp))[None].to(dev)
                 restored = to_vlm_size(model(blurred, torch.tensor([radii[cache_key(s.blurred)]], device=dev)), ls)
-                # the three losses for this one image
                 row = {"filter": label, "step": s.step, "font": s.font, "number": s.number,
                        "accuracy": acc[(s.step, s.font, s.number)],
                        "pixel": pixel_loss(restored, sharp).item(),
@@ -88,7 +86,6 @@ def main():
             rows.append(row)
         print(f"{label}: done", flush=True)
 
-    # per-image values for later analysis
     with open(out_path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

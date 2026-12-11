@@ -1,6 +1,6 @@
 """Evaluate one method: transcribe photographs with Qwen2-VL and score them.
 
-The pipeline is the same for every method; the config fills its two slots:
+The pipeline is the same for every method, and the config fills its two slots:
   slot 1, `restore`:    image processing between load_tif() and to_pil() (src/restore/), null = none
   slot 2, `model.lora`: a LoRA adapter for the vision encoder, null = the original encoder
 With both slots empty this is method (a) (camera: blurred) or the sharp reference (camera: sharp).
@@ -32,6 +32,9 @@ def select(cfg):
 
     Returns:
         List of Sample.
+
+    Raises:
+        ValueError: if sample_numbers is set for a split other than train.
     """
     d = cfg["data"]
     samples = (test_samples if d["split"] == "test" else train_samples)(steps=d.get("steps"))
@@ -60,12 +63,12 @@ def main():
 
     samples = select(cfg)
     m = cfg["model"]
-    # slot 2: an optional LoRA adapter, stored relative to DEFOCUS_ROOT like the weights
+    # slot 2: optional LoRA adapter, relative to DEFOCUS_ROOT like the weights
     lora = defocus_root() / m["lora"] if m.get("lora") else None
     reader = QwenReader(defocus_root() / m["path"], dtype=m["dtype"], min_pixels=m["min_pixels"],
                         max_pixels=m["max_pixels"], max_new_tokens=m["max_new_tokens"],
                         prompt=m["prompt"], device=m.get("device", "cuda"), lora=lora)
-    # slot 1: an optional image-processing step, None when the config has `restore: null`
+    # slot 1: optional image processing, None when the config has `restore: null`
     restorer = build_restorer(cfg.get("restore"))
     camera = cfg["data"]["camera"]
     bs = cfg["batch_size"]
@@ -80,26 +83,22 @@ def main():
         Returns:
             PIL image.
         """
-        # read the chosen camera's photograph as floats, paper about 1
+        # the chosen camera's photograph as floats, paper about 1
         a = load_tif(getattr(s, camera), cfg["image"]["white_percentile"])
-        # slot 1, skipped when empty
         if restorer is not None:
             a = restorer(a, s)
-        # convert to the VLM's input format
         return to_pil(a, cfg["image"]["long_side"])
 
     for i in range(0, len(samples), bs):
         batch = samples[i:i + bs]
         images = [prepare(s) for s in batch]
         preds = reader.read(images)
-        # score each transcription against the ground truth
         for s, p in zip(batch, preds):
             rows.append({"step": s.step, "font": s.font, "number": s.number,
                          "file": getattr(s, camera).name, "truth": s.text, "prediction": p,
                          "accuracy": round(char_accuracy(p, s.text, cfg["keep_whitespace"]), 4)})
         print(f"{len(rows)}/{len(samples)} images, {time.time() - t0:.0f} s", flush=True)
 
-    # per-image results
     with open(run / "predictions.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

@@ -1,14 +1,14 @@
-"""Backup of task 1: measure the disc radius of every defocus step from the line targets.
+"""Calibrate the disc radius of every defocus step from the line targets (src/psf_backup/calibrate.py).
 
-For each step, the LSF_X and LSF_Y targets of the training set's blurred camera (CAM02) are fitted
-with the in-focus camera's (CAM01) line convolved with a uniform disc (src/psf_backup/calibrate.py).
-Each step has a copy of the targets in the Times and in the Verdana folder; copies that are the
-same file are used once. The radius of a step is the mean of its measurements.
+For each step, the LSF_X and LSF_Y targets of the training set's defocused camera (CAM02) are fitted
+with the in-focus camera's (CAM01) line convolved with a uniform disc. Each step has a copy of the
+targets in the Times and the Verdana folder; identical files are used once. The radius of a step is
+the mean of its measurements.
 
 Usage (environment activated; a CPU node is enough):
   python scripts/backup_radius_table.py assets/radius_table_backup.json
-Writes the table in the format of assets/radius_table.json, with every single measurement and the
-settings added, and prints one line per step.
+Writes the table in the format of assets/radius_table.json plus every measurement and the fit
+settings, and prints one line per step.
 """
 import hashlib
 import json
@@ -21,13 +21,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from src.data.hdc import data_root  # noqa: E402
 from src.psf_backup.calibrate import cross_section, fit_radius, line_kernel  # noqa: E402
 
-# fit settings, chosen by the robustness checks of 2026-11-25
+# fit settings: line-centre search range, fit half-window and margin left out at the line ends
+# (pixels), and degree of the background polynomial
 SETTINGS = {"search": 120, "window": 380, "degree": 4, "margin": 380}
 TARGETS = {"LSF_X": 1, "LSF_Y": 0}           # target name -> array axis along its line
 
 
 def file_hash(path):
-    """MD5 of a file, to recognise copies of the same photograph.
+    """Return the MD5 of a file, to recognise copies of the same photograph.
 
     Args:
         path: file to hash.
@@ -46,7 +47,8 @@ def measure_step(step, root):
         root: HDC2021 folder.
 
     Returns:
-        List of dicts, one per distinct photograph pair: font, target, r, y0, ink, rms.
+        List of dicts, one per distinct target photograph: font, target, r (radius, px), y0 (line
+        centre), ink (line darkness), rms (fit residual).
     """
     out, seen = [], set()
     for font in ["Times", "Verdana"]:
@@ -54,7 +56,7 @@ def measure_step(step, root):
             d = root / "train" / f"step{step}" / font
             sharp_path = d / "CAM01" / f"focusStep_{step}_{target}.tif"
             blurred_path = d / "CAM02" / f"focusStep_{step}_{target}.tif"
-            # the same file in both font folders counts once
+            # an identical file in both font folders counts once
             key = (target, file_hash(blurred_path))
             if key in seen:
                 continue
@@ -71,7 +73,7 @@ def measure_step(step, root):
 
 
 def main():
-    """Measure all 20 steps and write the table."""
+    """Measure all 20 steps and write the table to the path given on the command line."""
     out_path = pathlib.Path(sys.argv[1])
     root = data_root()
     radius, measurements = {}, {}

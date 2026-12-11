@@ -13,11 +13,10 @@ def save(fig, name):
         name: file name without extension, e.g. "fig06_deconv_steps".
 
     Returns:
-        Path of the PDF, the version the report included.
+        Path of the PDF, the version the report includes.
     """
-    # one folder for all figures, created on first use
     FIGURES.mkdir(parents=True, exist_ok=True)
-    # vector PDF (as in the report), raster PNG, vector SVG
+    # PDF for the report, PNG at PNG_DPI, SVG
     for ext in ("pdf", "png", "svg"):
         out = FIGURES / f"{name}.{ext}"
         fig.savefig(out, dpi=PNG_DPI if ext == "png" else "figure")

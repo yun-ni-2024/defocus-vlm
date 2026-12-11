@@ -1,6 +1,5 @@
-# E2 with the text-loss adapter: test photographs deconvolved by the filter trained by configs/train_e2_ctext.yaml
-# through the VLM with the adapter of configs/c_real_text.yaml (iteration 2000, best validation accuracy 0.872),
-# then read by Qwen2-VL-2B with that adapter. Everything except `name` and `restore.params` is as in e_cd_text.yaml.
+# e2_ctext, method (e) ablation: a new filter trained for the fixed adapter of c_real_text (train_e2_ctext,
+# iteration 2000), then the VLM with that adapter. Result in assets/results/e2_ctext/.
 name: e2_ctext
 
 model:
@@ -14,7 +13,7 @@ model:
 
 restore:                              # slot 1: the trained filter (src/restore/learned_wiener.py)
   name: learned_wiener
-  params: assets/e2_ctext/params.json      # chosen checkpoint, copied from runs/train_e2_ctext_<time>/params/it2000.json; relative to the repository
+  params: assets/e2_ctext/params.json      # filter of train_e2_ctext at iteration 2000, relative to the repository
   radius: estimated
   estimator: psf_backup               # radius estimator: src/<estimator>.estimate_radius
   radius_cache: cache/radii_test_psf_backup.json   # from scripts/estimate_radii.py, relative to DEFOCUS_ROOT
@@ -26,7 +25,7 @@ image:
 
 data:
   split: test
-  camera: blurred                     # "blurred" for (a); "sharp" gives the in-focus reference
+  camera: blurred                     # "blurred" (CAM02) or "sharp" (CAM01)
   steps: null                         # null = all 20 steps
   limit_per_step: null                # null = all 40 images per step
 

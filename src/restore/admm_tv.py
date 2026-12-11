@@ -1,4 +1,4 @@
-"""Full-resolution deconvolution with isotropic total variation and ADMM."""
+"""Full-resolution ADMM deconvolution with a disc PSF and isotropic total variation, method (b)."""
 import json
 import math
 
@@ -12,7 +12,14 @@ from src.utils.run import REPO
 
 
 def gradient(image):
-    """Periodic forward differences along rows and columns."""
+    """Return periodic forward differences along rows and columns.
+
+    Args:
+        image: tensor (H, W).
+
+    Returns:
+        Tensor (2, H, W): row differences, then column differences.
+    """
     return torch.stack((
         torch.roll(image, -1, dims=0) - image,
         torch.roll(image, -1, dims=1) - image,
@@ -20,14 +27,36 @@ def gradient(image):
 
 
 def gradient_adjoint(field):
-    """Adjoint of the periodic forward differences."""
+    """Apply the adjoint of gradient().
+
+    Args:
+        field: tensor (2, H, W) of row and column components.
+
+    Returns:
+        Tensor (H, W).
+    """
     dy, dx = field
     return torch.roll(dy, 1, dims=0) - dy + torch.roll(dx, 1, dims=1) - dx
 
 
 @torch.inference_mode()
 def deconvolve(a, radius, tv_weight, rho, iterations, device):
-    """Minimize half the squared data error plus isotropic total variation."""
+    """Minimize 0.5 |k * x - y|^2 + tv_weight * TV(x) by ADMM with the split z = grad x.
+
+    The x-update is solved exactly in the Fourier domain (periodic boundaries after reflection
+    padding). The z-update is isotropic soft thresholding.
+
+    Args:
+        a: 2-D float image from load_tif().
+        radius: disc radius in pixels.
+        tv_weight: weight of the total-variation term.
+        rho: ADMM penalty parameter.
+        iterations: number of ADMM iterations.
+        device: torch device for the computation.
+
+    Returns:
+        2-D float32 array of the same shape (the input unchanged if the radius is 0.5 or less).
+    """
     kernel = disc_kernel(radius)
     if kernel.shape == (1, 1):
         return np.asarray(a, dtype=np.float32)
@@ -64,7 +93,22 @@ def deconvolve(a, radius, tv_weight, rho, iterations, device):
 
 
 def build(radius="estimated", tv_weight=0.001, rho=0.05, iterations=30, device="cuda"):
-    """Build the evaluator's ADMM restorer with a blind or calibrated radius."""
+    """Create the ADMM-TV restorer.
+
+    Args:
+        radius: "estimated" (from the photograph, src.psf.estimate_radius) or "calibrated"
+            (per-step value from assets/radius_table.json).
+        tv_weight: weight of the total-variation term, positive.
+        rho: ADMM penalty parameter, positive.
+        iterations: number of ADMM iterations, a positive integer.
+        device: torch device for the computation.
+
+    Returns:
+        A callable restorer(a, sample) -> array.
+
+    Raises:
+        ValueError: if an argument is invalid.
+    """
     if radius not in ("estimated", "calibrated"):
         raise ValueError("radius must be 'estimated' or 'calibrated'")
     if not all(math.isfinite(value) and value > 0 for value in (tv_weight, rho)):
@@ -76,6 +120,15 @@ def build(radius="estimated", tv_weight=0.001, rho=0.05, iterations=30, device="
         table = json.loads((REPO / "assets/radius_table.json").read_text())["radius"]
 
     def restore(a, sample):
+        """Deconvolve one photograph with the estimated or calibrated radius.
+
+        Args:
+            a: float image from load_tif().
+            sample: its Sample; only sample.step is read, for the calibrated radius.
+
+        Returns:
+            2-D float32 array of the same shape.
+        """
         r = estimate_radius(a) if table is None else float(table[str(sample.step)])
         return deconvolve(a, r, tv_weight, rho, iterations, device)
 

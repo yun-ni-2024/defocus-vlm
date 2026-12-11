@@ -13,19 +13,18 @@ has dark rings whose positions depend only on r. The radially averaged log power
 and log |X|^2 of text varies smoothly with rho. Two ways of using this are combined:
 
   rings:     for each candidate r, L - log(|H_r|^2 + eta) is fitted with a smooth curve (a polynomial
-             in log rho); the r whose rings leave the smallest residual wins. Very precise when the
-             rings are above the noise (radius above about 45 px), but for smaller radii only the
-             main lobe is visible and it underestimates, and it sometimes takes the second ring for
-             the first.
+             in log rho), and the r leaving the smallest residual wins. Very precise when the rings
+             are above the noise (radius above about 45 px). For smaller radii only the main lobe is
+             visible and it underestimates, and it sometimes takes the second ring for the first.
   reference: the unknown |X|^2 is replaced by the average spectrum of in-focus training photographs
              (all text has the same size), and P = c S |H_r|^2 + N is fitted. This also uses the
              main lobe, so it works for medium radii, but it collapses for the widest blur.
 
 choose() takes the ring estimate when the two agree (or the reference one collapsed on a strongly
-blurred photo) and the reference estimate otherwise. On the held-out training images (2026-11-25)
-the median relative error is below 4 % for steps 5-19 and 7.5 % at step 4; for steps 2-3 the
-estimate is about half the calibrated radius: there the real PSF is not disc-like enough for the
-spectrum to show the calibrated disc.
+blurred photo) and the reference estimate otherwise. On held-out training images the median
+relative error is below 4 % for steps 5-19 and 7.5 % at step 4. For steps 2-3 the estimate is about
+half the calibrated radius, because there the real PSF is not disc-like enough for the spectrum to
+show the calibrated disc.
 """
 from pathlib import Path
 
@@ -51,7 +50,7 @@ DEFAULTS = {
 
 
 def _window_1d(n, kind, alpha):
-    """1-D taper of length n.
+    """Return a 1-D taper of length n.
 
     Args:
         n: length.
@@ -74,7 +73,7 @@ def _window_1d(n, kind, alpha):
 
 
 def radial_spectrum(a, window="tukey", tukey_alpha=0.25, axis_gap=3):
-    """Radially averaged log power spectrum of an image.
+    """Return the radially averaged log power spectrum of an image.
 
     Args:
         a: 2-D float image.
@@ -107,7 +106,7 @@ def radial_spectrum(a, window="tukey", tukey_alpha=0.25, axis_gap=3):
 
 
 def disc_otf(r, rho):
-    """Frequency response of a uniform disc of radius r.
+    """Return the frequency response (OTF) of a uniform disc.
 
     Args:
         r: radius in pixels.
@@ -124,7 +123,7 @@ def disc_otf(r, rho):
 
 
 def score_radii(rho, logp, count, radii, eta=1e-3, degree=6, snr=2.0, rho_min_bins=3):
-    """Residual of the ring model for every candidate radius.
+    """Return the residual of the ring model for every candidate radius.
 
     Args:
         rho, logp, count: from radial_spectrum().
@@ -157,24 +156,24 @@ def score_radii(rho, logp, count, radii, eta=1e-3, degree=6, snr=2.0, rho_min_bi
 
 
 def reference_file(source="sharp"):
-    """Path of the stored reference spectrum.
+    """Return the path of the stored reference spectrum.
 
     Args:
         source: "sharp" or "blurred0" (see DEFAULTS).
 
     Returns:
-        Path under assets/.
+        Path of assets/text_spectrum_backup_<source>.npz.
     """
     return Path(__file__).resolve().parents[2] / "assets" / f"text_spectrum_backup_{source}.npz"
 
 
 def choose(r_rings, r_ref, cutoff, agree_tol=0.10, collapse_r=3.0, sharp_cutoff=0.05):
-    """Combine the two estimates.
+    """Combine the ring and reference estimates.
 
-    The ring method is the more precise one when its rings are the right ones, but for small radii
-    the rings sink into the noise and it underestimates, and sometimes it takes the second ring for
-    the first (giving 0.55 times the radius). The reference method handles small and medium radii,
-    but collapses to about 1 px for the widest blur.
+    The ring method is more precise when it finds the right rings. For small radii the rings sink
+    into the noise and it underestimates, and it sometimes takes the second ring for the first
+    (giving 0.55 times the radius). The reference method handles small and medium radii but
+    collapses to about 1 px for the widest blur.
 
     Args:
         r_rings: estimate of the ring method.
@@ -197,7 +196,7 @@ def choose(r_rings, r_ref, cutoff, agree_tol=0.10, collapse_r=3.0, sharp_cutoff=
 
 
 def signal_cutoff(rho, logp, snr=2.0, rho_min_bins=3):
-    """Highest frequency at which the photograph's spectrum is clearly above the noise floor.
+    """Return the highest frequency at which the spectrum is clearly above the noise floor.
 
     Args:
         rho, logp: from radial_spectrum().
@@ -205,7 +204,7 @@ def signal_cutoff(rho, logp, snr=2.0, rho_min_bins=3):
         rho_min_bins: frequencies below this bin are not considered.
 
     Returns:
-        Frequency in cycles per pixel.
+        Frequency in cycles per pixel (a low fallback frequency if no bin is above the floor).
     """
     # noise floor: the highest frequencies of a blurred photograph hold only noise
     floor = np.median(logp[rho > 0.4])
@@ -216,10 +215,10 @@ def signal_cutoff(rho, logp, snr=2.0, rho_min_bins=3):
 
 
 def build_reference(images, window="tukey", tukey_alpha=0.25, axis_gap=3):
-    """Average radial log power spectrum of in-focus text photographs.
+    """Return the average radial log power spectrum of in-focus text photographs.
 
-    All photographs have the same size and the same text size, so their spectra are alike; the
-    average stands for the unknown sharp spectrum |X|^2 of a new photograph.
+    All photographs have the same size and text size, so their spectra are alike and the average
+    stands for the unknown sharp spectrum |X|^2 of a new photograph.
 
     Args:
         images: iterable of in-focus photographs (load_tif() arrays, all of the same shape).
@@ -237,7 +236,7 @@ def build_reference(images, window="tukey", tukey_alpha=0.25, axis_gap=3):
 
 
 def score_reference(rho, logp, count, ref_logp, radii, rho_min_bins=3):
-    """Residual of the reference-spectrum model for every candidate radius.
+    """Return the residual of the reference-spectrum model for every candidate radius.
 
     Model in linear power: P(rho) = c * S(rho) * |H_r(rho)|^2 + N, with S the reference spectrum,
     c a contrast factor and N the noise floor. For each r, c and N are solved by least squares with
@@ -275,7 +274,7 @@ def estimate_radius(a, **params):
         **params: optional overrides of DEFAULTS, for tuning.
 
     Returns:
-        Estimated radius in pixels of the full-resolution image (float), as defined in rule 3.
+        Estimated radius in pixels of the full-resolution image (float).
     """
     p = {**DEFAULTS, **params}
     spec = radial_spectrum(a, p["window"], p["tukey_alpha"], p["axis_gap"])
@@ -297,8 +296,23 @@ def search(spec, p, ref=None):
     rho, logp, count = spec
 
     def best(method):
-        """Coarse search on a geometric grid (1 % steps), then a fine one around the best radius."""
+        """Return the best radius of one method: a geometric grid (1 % steps), then a fine grid.
+
+        Args:
+            method: "rings" or "reference".
+
+        Returns:
+            Radius in pixels (float).
+        """
         def score(radii):
+            """Return the residual of the method for each candidate radius.
+
+            Args:
+                radii: candidate radii in pixels.
+
+            Returns:
+                Array of residuals, one per radius.
+            """
             if method == "reference":
                 return score_reference(rho, logp, count, ref, radii, p["rho_min_bins"])
             return score_radii(rho, logp, count, radii, p["eta"], p["degree"], p["snr"], p["rho_min_bins"])[0]

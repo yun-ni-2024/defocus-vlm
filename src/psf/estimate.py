@@ -1,4 +1,4 @@
-"""Blind radius estimates from single HDC2021 text photographs."""
+"""Blind disc radius estimate of one photograph: the spectrum estimate, refined by edge fits."""
 from functools import lru_cache
 
 import numpy as np
@@ -10,7 +10,12 @@ SCAN_HALF_WIDTH = 24
 
 @lru_cache(maxsize=1)
 def _edge_templates():
-    """Return centred profiles for an ideal step blurred by a uniform disc."""
+    """Return zero-mean profiles of an ideal step blurred by uniform discs.
+
+    Returns:
+        (positions, radii, templates, norms): positions -24..24 px, radii 0.5..18 px in steps of
+        0.25, one template row per radius, and the squared norm of each row.
+    """
     positions = np.arange(-SCAN_HALF_WIDTH, SCAN_HALF_WIDTH + 1)
     radii = np.arange(0.5, EDGE_MAX_RADIUS + 0.01, 0.25)
     u = np.clip(positions[None, :] / radii[:, None], -1, 1)
@@ -20,10 +25,21 @@ def _edge_templates():
 
 
 def edge_radius(a):
-    """Return a light-blur estimate, or None when too few isolated edges agree."""
+    """Estimate a light blur radius from isolated step edges, or return None when they disagree.
+
+    Strong, clean edges (contrast at least 0.12, flat on both sides) are fitted with the step
+    templates. Up to 12 of the best fits at least 40 px apart are kept; the median radius is
+    returned if there are at least 6 and their median absolute deviation is small.
+
+    Args:
+        a: photograph as a 2-D float array, paper about 1.
+
+    Returns:
+        Radius in pixels, or None.
+    """
     positions, radii, templates, norm = _edge_templates()
     candidates = []
-    # Scan across vertical and horizontal edges, trying both polarities.
+    # Scan rows of the image and of its transpose; rising edges are flipped so all fall.
     for transposed, photo in enumerate((a, a.T)):
         height, width = photo.shape
         margin = max(SCAN_HALF_WIDTH + 5, width // 20)
@@ -65,12 +81,22 @@ def edge_radius(a):
 
 
 def estimate_radius(a):
-    """Estimate the disc radius, with a local-edge check for light blur."""
+    """Estimate the disc radius of one photograph.
+
+    The edge estimate replaces the power-spectrum estimate when the latter is at most 12 px and
+    the edge estimate exists and is at least 3.5 px.
+
+    Args:
+        a: photograph as a 2-D float array, paper about 1 (load_tif()).
+
+    Returns:
+        Radius in pixels (float).
+    """
     from src.psf_backup import estimate_radius as estimate_spectrum
 
     spectral = float(estimate_spectrum(a))
-    # Edge fits are capped at 18 px. Only consult them when the spectrum
-    # indicates light blur, and retain the spectral estimate near focus.
+    # Edge fits are capped at 18 px, so use them only under light blur; keep the spectral
+    # estimate near focus.
     if spectral <= 12.0:
         local = edge_radius(a)
         if local is not None and local >= 3.5:

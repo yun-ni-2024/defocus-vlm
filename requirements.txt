@@ -1,4 +1,4 @@
-# Python 3.11. Versions match the pilot runs.
+# Python 3.11.
 # Add a package here in the same commit as the code that first imports it.
 torch==2.14.1
 torchvision==0.29.1

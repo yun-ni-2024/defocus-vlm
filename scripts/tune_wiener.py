@@ -1,4 +1,13 @@
-"""Generate training-only smoke, sweep, or confirmation configs for Wiener."""
+"""Write configs that tune the regularization K of Wiener deconvolution, method (b), on training images.
+
+Each config copies configs/b_wiener.yaml (estimated radius) or b_wiener_calibrated.yaml with one K
+and reads only training photographs: smoke uses K = 0.003 on steps 0, 7 and 19 (sample number 1),
+sweep a grid of K on all steps (sample number 1), and confirm the shortlisted K on sample numbers
+2-4. Run each written config with scripts/evaluate.py.
+
+Usage: python scripts/tune_wiener.py {smoke,sweep,confirm} <output folder> [--regularization K ...]
+       [--radius estimated|calibrated] [--batch-size N] [--model-path P] [--include-baseline]
+"""
 import argparse
 from pathlib import Path
 
@@ -9,6 +18,7 @@ DEFAULT_GRID = (0.0003, 0.001, 0.003, 0.01)
 
 
 def main():
+    """Parse and check the arguments, then write one config per K (and optionally a no-restoration one)."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("smoke", "sweep", "confirm"))
     parser.add_argument("output", type=Path)

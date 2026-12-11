@@ -1,10 +1,10 @@
-"""What (c) Learned Wiener learned: its K table (i) and the fraction of each frequency kept (ii).
+"""Figure 8 of the report: what (c) Learned Wiener learned, its K table (i) and the fraction of each frequency kept (ii).
 
-Figure 8 of the report. Writes assets/figures/fig08_learned_filter.{pdf,png,svg}, one column wide with 10 pt text. Panel (i) is the
-heat map of the K table (settings in learned_k.py) drawn into a narrow panel with a vertical colour bar; panel (ii) is the
-fraction-kept curves (computed by transfer.py) for two defocus steps, side by side with (i), with the
-legend on top. Text is set by LaTeX in Times (mathptmx) to match the report body. learned_k.py and transfer.py hold the settings and computations; this script only arranges
-them.
+Panel (i) is the heat map of the K table with a vertical colour bar (settings in learned_k.py). Panel
+(ii), to its right, shows the fraction-kept curves for defocus steps 8 and 17 (computed by transfer.py)
+with the legend on top. This script only lays them out. Data: assets/d_text/params.json and
+assets/radius_table.json. Writes assets/figures/fig08_learned_filter.{pdf,png,svg}, one column wide
+(3.28 in), text set by LaTeX in Times (mathptmx) at 10 pt to match the report body.
 
 Run: python src/plot/fig08_learned_filter.py (from the repository root; needs numpy, matplotlib and LaTeX with mathptmx)
 """
@@ -20,12 +20,12 @@ import learned_k as lk   # noqa: E402  heat map settings (table file, colour map
 import transfer as tr    # noqa: E402  fraction-kept computation (disc OTF, learned K along u)
 from save import save    # noqa: E402  writes assets/figures/<name>.{pdf,png,svg}
 
-WIDTH, HEIGHT = 3.28, 1.83   # CVPR column width and the figure height, in inches
+WIDTH, HEIGHT = 3.28, 1.83   # column width and figure height, in inches
 STEPS = ("8", "17")            # defocus steps drawn in (ii): light and heavy blur
 
 
 def heat_map(fig, ax, cax, params):
-    """Panel (i): the learned K table as square coloured cells, radius across and u upwards.
+    """Draw panel (i): the learned K table as square coloured cells, radius across and u upwards.
 
     Args:
         fig: the figure.
@@ -36,7 +36,7 @@ def heat_map(fig, ax, cax, params):
     ratio = np.log10(np.exp(np.array(params["log_k"])) / lk.K0)    # (8 radius bins, 16 u knots)
     u = np.array(params["u_knots"])
     cols = np.arange(len(params["radius_bins"]), dtype=float)
-    # one coloured cell per table entry (transposed: radius on x, u on y), thin white lines between
+    # transposed so radius is on x and u on y; thin white lines between cells
     mesh = ax.pcolormesh(lk.edges(cols), lk.edges(u), ratio.T, cmap=lk.CMAP, vmin=-lk.LOG_RANGE,
                          vmax=lk.LOG_RANGE, edgecolors="white", linewidth=0.3)
     ax.set_ylim(lk.edges(u)[0], lk.edges(u)[-1])
@@ -50,9 +50,9 @@ def heat_map(fig, ax, cax, params):
     ax.tick_params(labelsize=10, length=2)
     for side in ax.spines.values():
         side.set_visible(False)
-    # vertical colour bar in units of K, same height as the table
+    # vertical colour bar, nearly as tall as the table
     cb = fig.colorbar(mesh, cax=cax, orientation="vertical", extend="both")
-    # short tick labels in units of 10^-3, the unit written once in the bar's label
+    # ticks at log10(K / K0) = -1, 0, 1, labelled as K in units of 10^-3
     cb.set_ticks([-1, 0, 1])
     cb.set_ticklabels(["0.3", "3", "30"])
     cax.tick_params(labelsize=10, length=2)
@@ -61,12 +61,12 @@ def heat_map(fig, ax, cax, params):
 
 
 def curves(axes, params, radius):
-    """Panel (ii): fraction of each frequency kept, constant versus learned K, one row per step.
+    """Draw panel (ii): fraction of each frequency kept with constant and learned K, one row per step.
 
     Args:
         axes: one axes per step in STEPS, top to bottom.
         params: dict from assets/d_text/params.json.
-        radius: dict step -> calibrated radius (assets/radius_table.json).
+        radius: dict step -> calibrated radius in pixels (assets/radius_table.json).
 
     Returns:
         (handles, labels) of the three line types, for a shared legend.
@@ -75,11 +75,10 @@ def curves(axes, params, radius):
     h2 = tr.disc_otf2(u)
     for ax, step in zip(axes, STEPS):
         k, r = tr.learned_k(params, radius[step], u)
-        # blur alone, constant K, learned K
         ax.plot(u, np.sqrt(h2), color=tr.GREY, lw=0.7, label="blur only")
         ax.plot(u, h2 / (h2 + tr.K0), color=tr.INK, lw=0.9, ls=(0, (3, 1.5)), label="constant $K$")
         ax.plot(u, h2 / (h2 + k), color=tr.GOLD, lw=1.3, label="learned $K$")
-        # radius of the step in the empty upper right of the row
+        # corrected radius of the step in the empty upper right of the row
         ax.annotate(f"$r = {r:.0f}$", (tr.U_PLOT, 1.0), ha="right", va="center", fontsize=10, color=tr.INK,
                     annotation_clip=False)
         ax.set_ylim(0.0, 1.05)
@@ -97,8 +96,8 @@ def curves(axes, params, radius):
 
 
 def main():
-    """Lay out both panels side by side in one column and save the PDF."""
-    # LaTeX with mathptmx: the same Times text and maths as the report body, at its 10 pt size
+    """Lay out both panels side by side in one column and save the figure."""
+    # Times via mathptmx at 10 pt, as in the report body
     plt.rcParams.update({"text.usetex": True, "text.latex.preamble": r"\usepackage{mathptmx}",
                          "font.family": "serif", "font.size": 10})
     params = json.load(open(lk.PARAMS))
@@ -106,7 +105,15 @@ def main():
     fig = plt.figure(figsize=(WIDTH, HEIGHT))
 
     def box(x, y, w, h):
-        """Axes at a position given in inches from the lower left corner of the figure."""
+        """Add axes at a position given in inches from the lower left corner of the figure.
+
+        Args:
+            x, y: lower left corner, in inches.
+            w, h: width and height, in inches.
+
+        Returns:
+            The new axes.
+        """
         return fig.add_axes([x / WIDTH, y / HEIGHT, w / WIDTH, h / HEIGHT])
 
     # (i): 8 x 16 square cells, as tall as (ii) together with its legend; colour bar to its right

@@ -1,10 +1,13 @@
-"""Train the learnable Wiener filter of method (d) through the frozen VLM.
+"""Train the learned Wiener filter, method (c), through the frozen VLM (src/frontend/train.py).
+
+The config's `loss` selects the text, feature or pixel loss. An optional `model.lora` trains the
+filter for a fixed adapter, as in method (e).
 
 Usage (environment activated, on a GPU; normally through runpod/run.sh):
-  python scripts/train_wiener.py configs/train_d_feature.yaml
+  python scripts/train_wiener.py configs/train_d_text.yaml
 Writes runs/<name>_<time>/ with config.yaml, meta.json, log.csv, val/ and params/.
 The chosen params/it<N>.json is then copied to assets/<config name>/params.json, which the
-evaluation config (e.g. configs/d_feature.yaml) loads, and evaluated with scripts/evaluate.py.
+evaluation config (e.g. configs/d_text.yaml) loads, and evaluated with scripts/evaluate.py.
 """
 import pathlib
 import sys
@@ -20,8 +23,8 @@ SHARED_MODEL_KEYS = ["path", "dtype", "min_pixels", "max_pixels", "max_new_token
 def check_matches_evaluation(cfg):
     """Stop if the model or image settings differ from those of the evaluation.
 
-    The filter must be trained on images processed exactly as they are at test time, so the
-    training config's model and image sections must equal those of configs/baseline_a.yaml.
+    The filter must be trained on images processed exactly as at test time, so the training
+    config's model and image sections must equal those of configs/baseline_a.yaml.
 
     Args:
         cfg: the training config.

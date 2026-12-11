@@ -1,7 +1,5 @@
-# E1, the text loss: train a new LoRA adapter for the vision encoder of Qwen2-VL-2B on the
-# output of the fixed (d) filter (slot 1) instead of the blurred photographs. Everything except
-# `name`, `restore` and `train.workers` is as in train_c_real_text_8k.yaml, so a difference comes
-# from the input. Read by scripts/train_lora.py; validation reads through the same filter.
+# train_e1_ctext, method (e): as train_c_real_text_8k, but the adapter is trained on the output of the fixed
+# filter of d_text. Read by scripts/train_lora.py. Records in assets/e1_ctext/training/.
 name: train_e1_ctext
 
 model:
@@ -16,7 +14,7 @@ image:
   white_percentile: 99.5              # this percentile is scaled to white
   long_side: 1024                     # downscale before the processor
 
-restore:                              # slot 1, fixed: the (d) filter (as in d_text.yaml), applied before to_pil()
+restore:                              # slot 1, fixed: the method (c) filter of d_text.yaml, applied before to_pil()
   name: learned_wiener
   params: assets/d_text/params.json   # relative to the repository
   radius: estimated
@@ -25,7 +23,7 @@ restore:                              # slot 1, fixed: the (d) filter (as in d_t
   device: cpu                         # runs in the loading processes, which cannot use the GPU
 
 data:
-  source: real                        # real training pairs; "simulated" for (c) simulated
+  source: real                        # the real HDC2021 pairs (the only source implemented)
   steps: null                         # null = all 20 steps
   val_every: 10                       # samples whose number is a multiple of this are held out (20 per step)
 
@@ -35,15 +33,15 @@ lora:
   dropout: 0.0
   target_modules: [attn.qkv, attn.proj, mlp.fc1, mlp.fc2]   # in all 32 blocks; the token merger stays frozen
 
-loss: text                            # cross-entropy of the correct text, VLM with the adapter reading the blurred photo
+loss: text                            # cross-entropy of the correct text, VLM with the adapter reading the filter's output
 
 train:
   learning_rate: 3.0e-4               # AdamW; best of 1e-4, 3e-4, 1e-3 at 3000 iterations (1e-3 diverged)
   batch_size: 2                       # image pairs per iteration; 4 does not fit on an RTX A4500 (2 uses 13 GB)
-  iterations: 8000                    # as the chosen run of method (c) with feature distillation; at 3000 the accuracy was still rising
+  iterations: 8000                    # as train_c_real_lr5e-4_8k; accuracy was still rising at 3000
   warmup: 200                         # iterations of linear learning-rate warm-up
   seed: 0
-  workers: 8                          # processes loading images; each also runs the (d) filter on the CPU
+  workers: 8                          # processes loading images; each also runs the filter on the CPU
 
 validation:
   every: 500                          # iterations between validation runs

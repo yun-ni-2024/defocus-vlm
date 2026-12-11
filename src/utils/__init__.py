@@ -1,1 +1,1 @@
-"""Configs and run bookkeeping."""
+"""Config loading and run folders."""

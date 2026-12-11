@@ -1,6 +1,6 @@
-"""Correctness checks for method (d), run before training (scripts/check_frontend.py).
+"""Correctness checks for method (c), run before training by scripts/check_frontend.py.
 
-1. split:      the validation pairs follow the rule of method (c): 3600 training, 400 validation.
+1. split:      the split follows the rule of method (d): 3600 training, 400 validation pairs.
 2. wiener:     the filter at its starting point equals an independent NumPy Wiener filter with the
                same constant K and disc PSF.
 3. restore:    the slot-1 module (src/restore/learned_wiener.py) gives the same image as the filter
@@ -24,13 +24,13 @@ from src.frontend.wiener import build_from_config, restore_numpy
 
 
 def numpy_wiener(a, r, k, pad):
-    """Ordinary Wiener filter with a constant K, written independently in NumPy.
+    """Apply the ordinary Wiener filter with a constant K, written independently in NumPy.
 
     Args:
         a: 2-D float image.
         r: disc radius in pixels.
         k: the constant K.
-        pad: reflection padding on every side.
+        pad: pixels of reflection padding on every side.
 
     Returns:
         2-D float array of the same shape.
@@ -49,7 +49,7 @@ def numpy_wiener(a, r, k, pad):
 
 
 def check_split(cfg):
-    """Check 1: the training/validation split.
+    """Check 1: 3600 training and 400 validation pairs, every validation number a multiple of 10.
 
     Args:
         cfg: the training config.
@@ -68,7 +68,7 @@ def check_wiener(cfg, sample, r_hat, device):
     Args:
         cfg: the training config.
         sample: a training Sample.
-        r_hat: its estimated radius.
+        r_hat: its estimated radius in pixels.
         device: "cuda" or "cpu".
 
     Returns:
@@ -85,12 +85,12 @@ def check_wiener(cfg, sample, r_hat, device):
 def check_restore(cfg, sample, r_hat, device):
     """Check 3: the slot-1 module reproduces the training filter, through a saved parameter file.
 
-    The filter's tables are perturbed first, so the check also covers saving and loading them.
+    The tables are perturbed first, so the check also covers saving and loading them.
 
     Args:
         cfg: the training config.
         sample: a training Sample.
-        r_hat: its estimated radius.
+        r_hat: its estimated radius in pixels.
         device: "cuda" or "cpu".
 
     Returns:
@@ -132,7 +132,15 @@ def check_vlm_input(cfg, samples, reader):
     rng = np.random.default_rng(0)
 
     def tokens(pixels, grid):
-        """Visual tokens of processor-format pixels, in float32."""
+        """Return the visual tokens of processor-format pixels, in float32.
+
+        Args:
+            pixels: pixel_values in the processor's format.
+            grid: image_grid_thw of the same image.
+
+        Returns:
+            Tensor of visual tokens, float32.
+        """
         with torch.no_grad():
             return visual_tokens(encoder, pixels.to(reader.device), grid.to(reader.device), dtype).float()
 
@@ -149,10 +157,9 @@ def check_vlm_input(cfg, samples, reader):
             pix, grid = pixel_values(x, ip, reader.size)
             same_grid = torch.equal(grid.cpu(), real["image_grid_thw"])
             ok &= same_grid
-            # yardstick: the real path on the same 8-bit image with +-1 grey level of random noise.
-            # The encoder's tokens react strongly to such tiny changes (a few channels have a very large
-            # variance), so a fixed threshold means little; the differentiable path must change the
-            # tokens less than one grey level of noise does.
+            # Yardstick: the real path on the same 8-bit image with +-1 grey level of random noise.
+            # The tokens react strongly to such tiny changes (a few channels have very large variance),
+            # so the differentiable path must change them less than this noise does.
             arr = np.asarray(pil).astype(np.int16)
             noisy = np.clip(arr + rng.integers(-1, 2, arr.shape), 0, 255).astype(np.uint8)
             nz = ip(images=[Image.fromarray(noisy)], size=reader.size, return_tensors="pt")
@@ -174,7 +181,7 @@ def check_gradients(cfg, sample, r_hat, reader):
     Args:
         cfg: the training config.
         sample: a training Sample.
-        r_hat: its estimated radius.
+        r_hat: its estimated radius in pixels.
         reader: QwenReader.
 
     Returns:

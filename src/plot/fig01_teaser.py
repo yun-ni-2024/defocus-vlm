@@ -1,13 +1,12 @@
-"""Motivating example: the frozen VLM reads an in-focus photograph exactly and invents words out of focus.
+"""Figure 1 of the report: the frozen VLM reads an in-focus photograph correctly and misreads it out of focus.
 
-Figure 1 of the report. Writes assets/figures/fig01_teaser.{pdf,png,svg}, one column wide with 10 pt text set by LaTeX in Times
-(mathptmx). Left: the in-focus photograph (CAM01) of test sample 1 at defocus step 7; right: the same
-text from the defocused camera (CAM02). Under each image is the transcription of frozen Qwen2-VL-2B,
-read from assets/results/{baseline_sharp,baseline_a}/predictions.csv, with misread characters in red
-(the minimal edit alignment of the metric, as in fig10_example.py).
+Left: the in-focus photograph (CAM01) of test sample 1 at defocus step 7. Right: the same text from the
+defocused camera (CAM02). Under each is the transcription by frozen Qwen2-VL-2B from
+assets/results/{baseline_sharp,baseline_a}/predictions.csv, misread characters in red (minimal edit
+alignment, as in the metric). Photographs come from cache/photos/, fetched by fetch_photos.py when missing.
+Writes assets/figures/fig01_teaser.{pdf,png,svg}, one column wide (3.28 in), text set by LaTeX in
+Times (mathptmx) at 10 pt to match the report body.
 
-Data: the two original HDC2021 photographs, kept in cache/photos/ and fetched from Zenodo by
-fetch_photos.py when missing (about 10 MB of the test set, no full download).
 Run: python src/plot/fig01_teaser.py (from the repository root; needs numpy, matplotlib, Pillow, rapidfuzz and LaTeX with mathptmx)
 """
 import csv
@@ -21,7 +20,7 @@ from rapidfuzz.distance import Levenshtein
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from fetch_photos import fetch, photo_path  # noqa: E402  fetches the shown photographs from Zenodo
+from fetch_photos import fetch, photo_path  # noqa: E402  fetches the photographs from Zenodo
 from save import save  # noqa: E402  writes assets/figures/<name>.{pdf,png,svg}
 
 RESULTS = HERE.parents[1] / "assets" / "results"
@@ -32,7 +31,7 @@ PANELS = (("CAM01", "baseline_sharp", "In focus"),
 
 
 def photo(camera):
-    """Load one photograph, crop it to the text and scale its 99.5th percentile to white.
+    """Load one photograph of step 7, crop it to the text and scale its 99.5th percentile to white.
 
     Args:
         camera: CAM01 (in focus) or CAM02 (defocused).
@@ -40,7 +39,6 @@ def photo(camera):
     Returns:
         2-D float array in [0, 1].
     """
-    # the photograph of sample 1 at step 7, fetched once from Zenodo if it is not there yet
     if not photo_path(7, camera).exists():
         fetch(steps=(7,))
     a = np.asarray(Image.open(photo_path(7, camera))).astype(float)
@@ -49,7 +47,7 @@ def photo(camera):
 
 
 def transcription(run):
-    """Transcription of the shown photograph by one run, with the characters the metric counts as wrong.
+    """Return one run's transcription of the shown photograph, marking the characters the metric counts as wrong.
 
     Args:
         run: result folder under assets/results.
@@ -78,7 +76,7 @@ def transcription(run):
 def write_lines(fig, ax, lines, char_w, line_h):
     """Write a transcription centred under an axes, one character at a time, misread characters in red.
 
-    matplotlib's LaTeX text ignores colour commands, so each character is placed separately; the
+    matplotlib's LaTeX text ignores colour commands, so each character is placed separately. The
     typewriter font is monospaced, so character i of a line sits i character widths from the left.
 
     Args:
@@ -102,8 +100,8 @@ def write_lines(fig, ax, lines, char_w, line_h):
 
 
 def main():
-    """Draw the two photographs with their transcriptions and save the PDF."""
-    # LaTeX with mathptmx: the same Times text as the report body, at its 10 pt size
+    """Draw the two photographs with their transcriptions and save the figure."""
+    # Times via mathptmx at 10 pt, as in the report body
     plt.rcParams.update({"text.usetex": True, "text.latex.preamble": r"\usepackage{mathptmx}",
                          "font.family": "serif", "font.size": 10})
     fig, axes = plt.subplots(1, 2, figsize=(3.28, 1.45))
@@ -120,7 +118,6 @@ def main():
         for side in ax.spines.values():
             side.set_linewidth(0.4)
         ax.set_title(title, fontsize=10, pad=2)
-        # the VLM's transcription under the photograph
         write_lines(fig, ax, transcription(run), char_w, 0.15)
     save(fig, "fig01_teaser")
 

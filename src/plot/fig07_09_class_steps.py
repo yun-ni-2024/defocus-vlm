@@ -1,15 +1,13 @@
-"""Letter and digit accuracy of the five methods against the defocus step (two figures).
+"""Figures 7 (letters) and 9 (digits) of the report: class accuracy of the five methods against the defocus step.
 
-Figures 7 (letters) and 9 (digits) of the report. Writes assets/figures/fig07_letters_steps.{pdf,png,svg}
-and assets/figures/fig09_digits_steps.{pdf,png,svg}, each one column wide with 10 pt text, in the style
-of fig06_deconv_steps.py. The score is the character accuracy split by
-class, as in the evaluation: the ground truth and the prediction, without whitespace, are aligned by
-edit distance, and each edit is charged to the class of the character it concerns (a substitution or
-deletion to the ground-truth character, an insertion to the inserted character; inserted punctuation
-to neither). Per image, accuracy = max(0, 1 - errors of the class / characters of the class); a step
-averages its images, and images without digits are left out of the digit figure. Bands are 95%
-bootstrap intervals over the images of a step (1000 resamples, seed 0).
-Data: assets/results/<run>/predictions.csv.
+Ground truth and prediction, without whitespace, are aligned by edit distance, and each edit is charged
+to the class of the character it concerns: the ground-truth character for a substitution or deletion,
+the inserted character for an insertion, neither for a non-alphanumeric character. Per image, accuracy
+= max(0, 1 - errors of the class / characters of the class). A step averages its images; images without
+digits are left out of the digit figure. Bands are 95% bootstrap intervals over the images of a step
+(2000 resamples, seed 0). Data: assets/results/<run>/predictions.csv. Writes
+assets/figures/fig07_letters_steps.{pdf,png,svg} and fig09_digits_steps.{pdf,png,svg}, one column wide
+(3.28 in), text set by LaTeX in Times (mathptmx) at 10 pt to match the report body.
 
 Run: python src/plot/fig07_09_class_steps.py (from the repository root; needs numpy, matplotlib, rapidfuzz and LaTeX with mathptmx)
 """
@@ -26,8 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from save import save  # noqa: E402  writes assets/figures/<name>.{pdf,png,svg}
 
 RESULTS = Path(__file__).resolve().parents[2] / "assets" / "results"
-# run name -> (label in the report, colour, line style, marker); colours follow the method, as on
-# the poster (the report names the learned Wiener (c) and the adapted encoder (d))
+# run name -> (label, colour, line style, marker); d_text is method (c), c_real_text method (d)
 SERIES = {
     "baseline_a": (r"(a)~\textsc{Frozen}", "#4a4a4a", (0, (1.5, 1.5)), "o"),
     "b_wiener": (r"(b)~\textsc{Wiener}", "#3a6ea5", (0, (5, 2)), "v"),
@@ -39,7 +36,9 @@ CLASSES = ("letters", "digits")
 
 
 def class_accuracy(pred, truth):
-    """Character accuracy of one image, split into letters and digits.
+    """Return the character accuracy of one image, split into letters and digits.
+
+    The letter count is every non-digit character of the ground truth, which holds only letters and digits.
 
     Args:
         pred: the model's transcription.
@@ -60,7 +59,7 @@ def class_accuracy(pred, truth):
 
 
 def per_step(run, cls, n_boot=2000, seed=0):
-    """Mean class accuracy per step with a bootstrap interval over the images of the step.
+    """Return the mean class accuracy per step with a 95% bootstrap interval over the images of the step.
 
     Args:
         run: name of the folder under assets/results.
@@ -87,7 +86,7 @@ def per_step(run, cls, n_boot=2000, seed=0):
 
 
 def draw(cls):
-    """Draw one figure for one character class and save it to assets/figures/.
+    """Draw and save the figure of one character class, printing each method's mean and step-19 accuracy.
 
     Args:
         cls: "letters" or "digits".
@@ -105,7 +104,7 @@ def draw(cls):
                frameon=False, handlelength=1.3, columnspacing=0.6, labelspacing=0.1,
                handletextpad=0.3, borderaxespad=0.05)
     ax.set_xlim(-0.3, 19.3)
-    # reference level only: 70% is the pass mark of HDC2021 (scored there with a different reader)
+    # reference only: 70% is the HDC2021 pass mark, scored there with a different OCR reader
     ax.axhline(0.7, color="#9a9994", lw=0.7, ls=(0, (4, 3)), zorder=0)
     lx = 0.2 if cls == "letters" else 8.6
     ax.annotate("HDC pass", (lx, 0.68), ha="left", va="top", fontsize=10, color="#7a7974")
@@ -123,8 +122,7 @@ def draw(cls):
 
 def main():
     """Draw the letter and the digit figure."""
-    # paper-style serif text at the size of the report body
-    # text set by LaTeX in Times, so the method names can use the report's small caps
+    # Times via mathptmx at 10 pt, as in the report body; LaTeX also gives the method names small caps
     plt.rcParams.update({"text.usetex": True, "text.latex.preamble": r"\usepackage{mathptmx}",
                          "font.family": "serif", "font.size": 10})
     for cls in CLASSES:

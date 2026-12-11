@@ -1,4 +1,4 @@
-"""Check that the HDC2021 text images are complete: every step has the expected number of pairs.
+"""Check that the HDC2021 text images are complete and readable.
 
 Usage (environment activated, on a CPU node):
   python scripts/check_data.py
@@ -18,13 +18,12 @@ EXPECTED = {"test": 40, "train": 200}
 def main():
     """Count the pairs of each split and step, read one pair per step, and report problems.
 
-    Returns:
-        None. Exits with status 1 if anything is missing.
+    Exits with status 1 if anything is missing or has the wrong size.
     """
     print("data folder:", data_root())
     ok = True
     for split, samples in (("test", test_samples()), ("train", train_samples())):
-        # pairs per step and font
+        # pairs per step, and per font for the report line
         per_step = Counter(s.step for s in samples)
         fonts = Counter(s.font for s in samples)
         print(f"{split}: {len(samples)} pairs, fonts {dict(fonts)}")

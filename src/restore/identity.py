@@ -1,7 +1,7 @@
-"""A restorer that returns the image unchanged.
+"""Restorer that returns the image unchanged.
 
-Used to check the slot itself: a run with `restore: {name: identity}` must give exactly the same
-predictions as a run with `restore: null`.
+It checks the slot itself: `restore: {name: identity}` must give exactly the same predictions as
+`restore: null`.
 """
 
 

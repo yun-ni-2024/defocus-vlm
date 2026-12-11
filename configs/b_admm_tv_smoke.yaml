@@ -1,3 +1,4 @@
+# Quick check of b_admm_tv on six training photographs.
 name: b_admm_tv_smoke
 
 model:
@@ -12,7 +13,7 @@ model:
 restore:
   name: admm_tv
   radius: estimated
-  tv_weight: 0.001  # provisional until tuning
+  tv_weight: 0.001
   rho: 0.05
   iterations: 30
   device: cuda
@@ -23,7 +24,7 @@ image:
 
 data:
   split: train
-  camera: blurred                     # "blurred" for (a); "sharp" gives the in-focus reference
+  camera: blurred                     # "blurred" (CAM02) or "sharp" (CAM01)
   steps: [0, 7, 19]  # light, medium and heavy blur
   sample_numbers: [1]  # one Times and one Verdana per step
 

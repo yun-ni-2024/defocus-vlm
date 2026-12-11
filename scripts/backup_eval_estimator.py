@@ -1,11 +1,12 @@
-"""Evaluate the backup radius estimator against the backup radius table.
+"""Score the power-spectrum radius estimator (src/psf_backup) against the line-target radius of each step.
 
-Development uses the held-out training images (sample number a multiple of 10: 20 per step); the
-test set is used once, at the end. Several settings can be compared in one call: the spectra are
-computed once per image and spectrum setting and reused.
+The reference radii are assets/radius_table_backup.json, from scripts/backup_radius_table.py. Split val
+is the held-out training images (sample number a multiple of 10, 20 per step); split test is the
+test set. Each setting is a dict of overrides of the estimator's DEFAULTS, and the spectrum of an
+image is computed once per spectrum setting and shared by the settings that use it.
 
 Usage (environment activated; a CPU node is enough):
-  python scripts/backup_eval_estimator.py <output folder> [split: val | test] ['<JSON list of settings>']
+  python scripts/backup_eval_estimator.py <output folder> [val | test] ['<JSON list of settings>']
 Writes estimates.csv (one row per image and setting) and prints a per-step summary per setting.
 """
 import csv
@@ -27,7 +28,7 @@ SPECTRUM_KEYS = ("window", "tukey_alpha", "axis_gap")
 
 
 def estimate_from_spectrum(spec, p, ref_logp=None):
-    """The estimator's search, given an already computed spectrum (same as estimate_radius()).
+    """Estimate the radius from an already computed spectrum, as estimate_radius() does.
 
     Args:
         spec: (rho, logp, count) from radial_spectrum().
@@ -35,26 +36,25 @@ def estimate_from_spectrum(spec, p, ref_logp=None):
         ref_logp: reference log spectrum, needed unless p["method"] == "rings".
 
     Returns:
-        Estimated radius (float).
+        Estimated radius in pixels (float).
     """
     return search(spec, p, ref_logp)
 
 
 def reference_spectrum(key, source="sharp"):
-    """Load a reference text spectrum, building it first from training photographs if needed.
+    """Load a reference text spectrum, building and saving it first if missing or made with other settings.
 
-    Only the training part is used (sample numbers that are not multiples of 10), never the
-    validation images.
-      source "sharp":    10 in-focus (CAM01) photographs per step, 200 in all;
-      source "blurred0": the defocused camera (CAM02) at step 0, where the blur is about 1.6 px,
-                         so the spectrum includes that camera's own lens and sensor; 180 photographs.
+    Built only from training images whose sample number is not a multiple of 10, never from the
+    validation images. Source "sharp" uses 10 in-focus (CAM01) photographs per step, 200 in all.
+    Source "blurred0" uses the 180 defocused (CAM02) photographs of step 0, where the blur radius is
+    about 1.6 px, so the spectrum includes that camera's own lens and sensor.
 
     Args:
         key: spectrum settings (window, tukey_alpha, axis_gap).
         source: "sharp" or "blurred0".
 
     Returns:
-        Reference log spectrum per bin.
+        Reference log spectrum per radial bin.
     """
     path = reference_file(source)
     if path.exists():
@@ -76,11 +76,11 @@ def reference_spectrum(key, source="sharp"):
 
 
 def summarise(rows, table):
-    """Print per-step accuracy of one setting and return the overall score.
+    """Print the per-step errors of one setting and return its overall score.
 
     Args:
-        rows: list of dicts with step and estimate.
-        table: step -> reference radius.
+        rows: list of dicts with "step" and "estimate", for one setting.
+        table: step -> reference radius in pixels.
 
     Returns:
         Mean over steps 2-19 of the median absolute relative error.
@@ -100,7 +100,7 @@ def summarise(rows, table):
 
 
 def main():
-    """Run every setting on every selected image and write the results."""
+    """Run every setting on every image of the split, write estimates.csv and print the summaries."""
     out = pathlib.Path(sys.argv[1])
     split = sys.argv[2] if len(sys.argv) > 2 else "val"
     settings = json.loads(sys.argv[3]) if len(sys.argv) > 3 else [{}]

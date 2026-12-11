@@ -1,10 +1,4 @@
-# Method (c), real version, text loss: train a LoRA adapter for the vision encoder of Qwen2-VL-2B
-# on the real blurred photographs of the HDC2021 training set, with the cross-entropy of the correct
-# transcription (src/vlm/text_loss.py) instead of feature distillation. Everything except `loss` and
-# the learning rate is as in train_c_real.yaml, so a difference comes from the loss.
-# Read by scripts/train_lora.py. The model and image sections must equal those of baseline_a.yaml,
-# so that the adapter sees the same images at training and at test time.
-# LoRA and loss settings follow the pilot (project spec); training settings are starting values.
+# Learning-rate variant of train_c_real_text (1e-3). Records in assets/c_real_text/training/.
 name: train_c_real_text_lr1e-3
 
 model:
@@ -20,7 +14,7 @@ image:
   long_side: 1024                     # downscale before the processor
 
 data:
-  source: real                        # real training pairs; "simulated" for (c) simulated
+  source: real                        # the real HDC2021 pairs (the only source implemented)
   steps: null                         # null = all 20 steps
   val_every: 10                       # samples whose number is a multiple of this are held out (20 per step)
 
@@ -35,7 +29,7 @@ loss: text                            # cross-entropy of the correct text, VLM w
 train:
   learning_rate: 1.0e-3               # AdamW; learning-rate comparison with train_c_real_text.yaml (3.0e-4)
   batch_size: 2                       # image pairs per iteration; 4 does not fit on an RTX A4500 (2 uses 13 GB)
-  iterations: 3000                    # first comparison of learning rates; the best is run longer if still rising
+  iterations: 3000                    # short run to compare learning rates
   warmup: 200                         # iterations of linear learning-rate warm-up
   seed: 0
   workers: 3                          # processes loading images (slurm/gpu.sbatch asks for 4 CPUs)

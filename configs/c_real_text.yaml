@@ -1,6 +1,5 @@
-# Method (c) with the text loss: test photographs read by Qwen2-VL-2B with the LoRA adapter
-# trained by configs/train_c_real_text_8k.yaml, checkpoint at iteration 6000 (best validation accuracy, 0.921).
-# Everything except the adapter is the same as configs/c_real.yaml.
+# c_real_text, method (d): the VLM with the adapter trained with the text loss (train_c_real_text_8k,
+# iteration 6000, best validation accuracy; copy in assets/c_real_text/adapter). Result in assets/results/c_real_text/.
 name: c_real_text
 
 model:
@@ -20,7 +19,7 @@ image:
 
 data:
   split: test
-  camera: blurred                     # "blurred" for (a); "sharp" gives the in-focus reference
+  camera: blurred                     # "blurred" (CAM02) or "sharp" (CAM01)
   steps: null                         # null = all 20 steps
   limit_per_step: null                # null = all 40 images per step
 

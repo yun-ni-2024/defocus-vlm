@@ -1,1 +1,1 @@
-"""Method (d): a learnable Wiener filter in front of the frozen VLM, trained through the frozen encoder."""
+"""Method (c), Learned Wiener: a Wiener filter with learned regularization, trained through the frozen VLM."""

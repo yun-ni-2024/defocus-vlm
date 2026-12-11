@@ -25,13 +25,12 @@ class QwenReader:
             max_new_tokens: longest transcription the model may write.
             prompt: instruction given with every image.
             device: "cuda" or "cpu".
-            lora: folder of a LoRA adapter trained for the vision encoder (slot 2, method (c)),
-                or None to keep the original encoder.
+            lora: folder of a LoRA adapter for the vision encoder (slot 2), or None to keep the
+                original encoder.
         """
         self.proc = AutoProcessor.from_pretrained(path)
-        # transformers 5.x takes the pixel limits as size={"shortest_edge", "longest_edge"}. They
-        # only take effect when passed with every processor call (read()); given to
-        # from_pretrained they are silently ignored and the image keeps its full size.
+        # transformers 5.x takes the pixel limits as size={"shortest_edge", "longest_edge"}, and only
+        # when passed with every processor call; from_pretrained silently ignores them (full-size images).
         self.size = {"shortest_edge": min_pixels, "longest_edge": max_pixels}
         # batched generation needs the padding on the left, so every prompt ends at the same place
         self.proc.tokenizer.padding_side = "left"

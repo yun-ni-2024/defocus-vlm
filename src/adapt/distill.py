@@ -1,10 +1,8 @@
-"""Feature distillation for the vision encoder of Qwen2-VL.
+"""LoRA setup and the feature-distillation loss for the vision encoder of Qwen2-VL (method (d) ablation).
 
-The teacher is the original encoder reading the sharp photograph; the student is the same encoder
-with a LoRA adapter reading the blurred photograph of the same scene. Training pulls the student's
-visual tokens (the encoder's output after the token merger, i.e. what the language model reads)
-towards the teacher's. Teacher and student share the weights: the teacher is the student with its
-adapter switched off.
+The teacher is the original encoder reading the sharp photograph, the student the same encoder with a
+LoRA adapter reading the blurred one. The loss compares their visual tokens after the token merger,
+i.e. what the language model reads. The teacher is the student with its adapter switched off.
 """
 import re
 

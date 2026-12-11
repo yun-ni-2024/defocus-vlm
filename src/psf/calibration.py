@@ -1,15 +1,34 @@
-"""Fit a uniform-disc blur to CAM02 line calibration targets."""
+"""Fit a uniform-disc blur to the defocused camera's (CAM02) line and dot calibration targets."""
 import numpy as np
 from PIL import Image
 
 
 def read_tiff(path):
+    """Read a TIFF image as raw float64 pixel values.
+
+    Args:
+        path: TIFF file.
+
+    Returns:
+        2-D float64 array.
+    """
     with Image.open(path) as image:
         return np.asarray(image, dtype=np.float64)
 
 
 def disc_profile(distance, radius):
-    """Integrate the projected disc over each pixel of a line cross-section."""
+    """Return the cross-section of a disc-blurred thin line, integrated over each pixel.
+
+    The profile is the disc PSF integrated along the line (a half circle of area 1). Radius 0
+    gives a one-pixel box.
+
+    Args:
+        distance: pixel positions relative to the line centre (any shape).
+        radius: disc radius in pixels.
+
+    Returns:
+        Array of the same shape as distance.
+    """
     if radius == 0:
         return (np.abs(distance) < 0.5).astype(float)
     left = np.clip((distance - 0.5) / radius, -1, 1)
@@ -21,14 +40,38 @@ def disc_profile(distance, radius):
 
 
 def line_section(photo, axis):
-    """Average along the line while excluding the outer image margins."""
+    """Average a line target along the line, leaving out 380 px at each end.
+
+    Args:
+        photo: 2-D target image.
+        axis: 1 if the line runs along axis 1 (horizontal line), 0 if it runs along axis 0.
+
+    Returns:
+        (section, guess): the 1-D cross-section and the expected line index (image centre plus a
+        fixed offset of 30 px for axis 1, 15 px for axis 0).
+    """
     oriented = photo if axis == 1 else photo.T
     height, width = oriented.shape
     return oriented[:, 380:width - 380].mean(axis=1), height // 2 + (30 if axis == 1 else 15)
 
 
 def sharp_line_kernel(photo, axis):
-    """Recover the finite-width absorption profile from the focused target."""
+    """Measure the line's absorption profile in the in-focus (CAM01) target.
+
+    The darkest point within 80 px of the expected position is taken as the centre; the paper level
+    is a straight line between the ends of a 33 px window around it.
+
+    Args:
+        photo: in-focus target image.
+        axis: as in line_section().
+
+    Returns:
+        (kernel, centre): the profile on 33 px (paper minus photo, clipped at 0, sum 1) and the
+        index of the darkest point.
+
+    Raises:
+        ValueError: if no dark line is found.
+    """
     section, guess = line_section(photo, axis)
     centre = guess - 80 + int(section[guess - 80:guess + 81].argmin())
     line = section[centre - 16:centre + 17]
@@ -40,7 +83,23 @@ def sharp_line_kernel(photo, axis):
 
 
 def fit_line(photo, axis, sharp=None, fixed_radius=None):
-    """Fit blur radius and centre, or score a fixed radius on a line target."""
+    """Fit the disc radius and line centre on a defocused line target, or score a fixed radius.
+
+    In a window of +-380 px the cross-section is modelled as a degree-4 Legendre background minus a
+    non-negative multiple of the disc profile. Radius and centre are found by a coarse grid search
+    (radius 0-280 px, centre +-100 px, step 2), then a fine one (steps 0.25 and 0.5).
+
+    Args:
+        photo: defocused target image.
+        axis: as in line_section().
+        sharp: optional (kernel, centre) from sharp_line_kernel(); the disc profile is then
+            convolved with the kernel and the window is centred on the in-focus line position.
+        fixed_radius: if given, only this radius is tried and only the centre is searched.
+
+    Returns:
+        Dict with radius (px), centre (index in the cross-section), explained_fraction (share of
+        the background-removed energy the model explains) and residual_rms.
+    """
     section, guess = line_section(photo, axis)
     kernel = None
     if sharp is not None:
@@ -54,6 +113,15 @@ def fit_line(photo, axis, sharp=None, fixed_radius=None):
     energy = float(residual @ residual)
 
     def search(radii, centres):
+        """Return the (error, radius, centre offset) with the smallest residual on a grid.
+
+        Args:
+            radii: candidate radii in pixels.
+            centres: array of candidate centre offsets from the window centre, in pixels.
+
+        Returns:
+            Tuple (residual sum of squares, radius, centre offset).
+        """
         distances = position[None, :] - centres[:, None]
         best = (float("inf"), 0.0, 0.0)
         for radius in radii:
@@ -86,7 +154,24 @@ def fit_line(photo, axis, sharp=None, fixed_radius=None):
 
 
 def check_dot(photo, x, y, radius):
-    """Score three disc sizes on a separate black-dot calibration image."""
+    """Score 0.7, 1.0 and 1.3 times a radius on a black-dot calibration image.
+
+    Each disc (with a 2 px soft edge) is fitted over a quadratic background on a window subsampled
+    by 2, trying centre shifts of up to 12 px.
+
+    Args:
+        photo: dot target image.
+        x: approximate dot centre column in pixels.
+        y: approximate dot centre row in pixels.
+        radius: radius to test, in pixels.
+
+    Returns:
+        Dict with radii (the three radii tried) and explained_fraction (for each, the best share of
+        the background-removed energy explained).
+
+    Raises:
+        ValueError: if the window extends outside the image.
+    """
     x, y = round(x), round(y)
     half = max(24, round(1.5 * radius + 12))
     grid = np.arange(-half, half + 1, 2)
