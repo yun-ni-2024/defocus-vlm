@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from class_steps import per_step  # noqa: E402  letter accuracy per step with bootstrap interval
 # run name -> (label, colour, line style, marker), colours as on the poster
 SERIES = {
-    "baseline_a": ("Frozen", "#4a4a4a", (0, (1.5, 1.5)), "o"),
+    "baseline_a": (r"(a)~\textsc{Frozen}", "#4a4a4a", (0, (1.5, 1.5)), "o"),
     "b_ram": ("RAM", "#a0785a", (0, (2.5, 1.5)), "^"),
     "b_admm_tv": ("ADMM-TV", "#5f8a9c", (0, (5, 2, 1.5, 2)), "D"),
     "b_dpir": ("DPIR", "#7a5ea8", (0, (5, 2)), "s"),
@@ -39,7 +39,7 @@ def main():
         ax.plot(step, mean, color=color, ls=ls, lw=lw, marker=marker, ms=2.8, mew=0, label=label)
     # legend in a band above the plot, set on the figure so the plot keeps the full width
     handles, labels = ax.get_legend_handles_labels()
-    order = [labels.index(n) for n in ("Wiener", "DPIR", "ADMM-TV", "RAM", "Frozen")]
+    order = [labels.index(n) for n in ("Wiener", "DPIR", "ADMM-TV", "RAM", r"(a)~\textsc{Frozen}")]
     fig.legend([handles[i] for i in order], [labels[i] for i in order], loc="upper center",
                ncol=3, fontsize=10, frameon=False, handlelength=1.6, columnspacing=1.0,
                labelspacing=0.1, handletextpad=0.4, borderaxespad=0.05)

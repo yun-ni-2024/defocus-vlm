@@ -1,13 +1,21 @@
 \section{Introduction}
 \label{sec:intro}
-
 Vision-language models (VLMs) are increasingly used to read text in photographs~\cite{qwen}.
-Real photographs are often out of focus, defocus blur attenuates the spatial frequencies that separate similar glyphs, and a VLM then tends to output plausible text that the image does not support~\cite{he}.
+Real photographs are often out of focus, defocus blur attenuates the spatial frequencies that separate similar glyphs, and a VLM then tends to output plausible text that the image does not support~\cite{he} (\cref{fig:teaser}).
 
 Two common remedies have limits.
 Restoring the image before the VLM reads it is usually optimized for pixel fidelity, but an image closer to the sharp photograph is not necessarily easier for the model to read~\cite{liu,xing}.
 Adapting the VLM to degraded inputs~\cite{maa,unidoc} changes the reader itself, but its effect on characters outside the training data has not been examined.
 Chaining a restorer and an adapted reader that were trained separately leaves each mismatched to the other.
+
+% Placed after the second paragraph so that it floats to the top of the right column of page 1,
+% below the abstract rather than above it.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/teaser.pdf}
+\caption{Frozen Qwen2-VL-2B reads an in-focus photograph exactly, but on the same text out of focus it invents words. Below each photograph is its transcription; misread characters are red.}
+\label{fig:teaser}
+\end{figure}
 
 We address each of these limits.
 We restore the image with a Wiener filter built on a disc model of defocus and learn only its regularization, a table of 136 parameters that sets how much of each frequency to keep.
@@ -18,7 +26,7 @@ We evaluate on real photographs of HDC2021~\cite{hdc} and report letters, which 
 Our contributions are:
 \begin{itemize}
 \item A physics-based Wiener filter trained with a text loss through a frozen VLM, which with 136 parameters reads letters about and a 10.5M-parameter LoRA-adapted vision encoder.
-\item A hybrid that trains the reader on the filter's output and reaches a letter accuracy of 0.981 over all blur levels and 0.896 at the strongest.
+\item A hybrid that trains the reader on the filter's output and reaches a letter accuracy of 98.1\% over all blur levels and 89.6\% at the strongest.
 \item A letter and digit evaluation, showing that adapting the encoder loses generalization while the filter keeps it.
 \item An analysis of surrogate losses, showing that pixel and feature MSE lower accuracy while the text loss tracks it.
 \end{itemize}

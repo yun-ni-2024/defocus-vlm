@@ -25,7 +25,9 @@ RESULTS = HERE.parents[1] / "assets" / "results"
 POSTER = HERE.parent / "final_report_veriosn1" / "poster-example.png"
 FILE = "focusStep_17_timesR_size_30_sample_0011.tif"   # the photograph shown, test step 17
 # crop boxes (left, top, right, bottom) of the four image panels in the poster figure
-BOXES = [(2, 132, 425, 344), (452, 132, 876, 344), (903, 132, 1327, 344), (1353, 132, 1766, 344)]
+# all 413 x 212 pixels, so the four panels are drawn at the same size (a few pixels trimmed from the
+# edges of the first three, which are wider in the poster)
+BOXES = [(7, 132, 420, 344), (457, 132, 870, 344), (908, 132, 1321, 344), (1353, 132, 1766, 344)]
 # table row label -> result run; letters follow the report's method names
 RUNS = {"(a)": "baseline_a", "(b)": "b_wiener", "(c)": "d_text", "(d)": "c_real_text", "(e)": "e1_ctext"}
 LATEX_SPECIAL = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "%": r"\%", "&": r"\&",
