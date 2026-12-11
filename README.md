@@ -31,18 +31,16 @@ The ablations of the report use `train_d_pixel` and `train_d_feature` (training 
 │   ├── psf_backup/         blind disc-radius estimate from the power spectrum, used by (c) and (e)
 │   ├── psf/                the same estimate with an edge refinement for light blur, used by (b); calibration
 │   ├── eval/               character accuracy, letter and digit accuracy, per-step bootstrap intervals
-│   ├── plot/               poster and analysis figures
+│   ├── plot/               one script per report figure (figNN_*.py), saving to assets/figures/
 │   └── utils/              configs and run folders: each run records its config, commit and machine
-├── scripts/                command-line entry points (evaluate, train, download, estimate radii, checks, plots)
+├── scripts/                command-line entry points (evaluate, train, download, estimate radii, checks)
 ├── configs/                one YAML file per evaluation or training run
 ├── assets/
 │   ├── <config>/           final checkpoint of a trained method and its training records
 │   ├── results/<config>/   final test run of every method: transcriptions and per-step accuracy
-│   └── figures/            rendered poster and analysis figures
+│   ├── figures/            every figure of the report as PDF, PNG and SVG, and Table 2
+│   └── inputs/             image inputs of the figure scripts
 ├── results/                letter and digit accuracy per step of the reported methods, and the script for it
-├── report/                 LaTeX source of the report
-│   └── figs/               the script of every figure in the report
-├── docs/                   design notes and experiment log written during the project
 ├── slurm/, runpod/         job templates for the CSLab cluster and Runpod GPU pods
 ├── requirements.txt        pinned Python packages
 └── README.md
@@ -206,34 +204,33 @@ On one RTX A4500 the filter trains in about 1.5 hours and each adapter in about 
 
 ### 4. Rebuild the report figures
 
-This needs no dataset and no GPU, only a few packages and LaTeX (see [Requirements](#requirements)):
+Every figure of the report is already in `assets/figures/` as PDF, PNG and SVG (`figNN_<name>`, numbered as in the report), with Table 2 as `table2_example.tex`. To draw them again, no dataset and no GPU is needed, only a few packages and LaTeX (see [Requirements](#requirements)):
 
 ```bash
 python -m pip install numpy matplotlib rapidfuzz pillow
-cd report
-python figs/class_steps.py        # any script of the table below
-latexmk -pdf main.tex             # build the report
+python src/plot/fig06_deconv_steps.py        # any script of the table below, from the repository root
 ```
 
-| Figure | Script (in `report/figs/`) | Data |
-|---|---|---|
-| 1 | `teaser.py` | two test photographs, and `assets/results/{baseline_sharp,baseline_a}` |
-| 2, 3 | drawn in draw.io (`pipeline.pdf`, `hybrid.pdf`) | none |
-| 4 | `otf_lobes.py` | none (the disc OTF) |
-| 5 | `dataset.py` | eight test photographs |
-| 6 | `deconv_steps.py` | `assets/results/{baseline_a,b_*}` |
-| 7, 9 | `class_steps.py` (`letters_steps.pdf`, `digits_steps.pdf`) | `assets/results/{baseline_a,b_wiener,d_text,c_real_text,e1_ctext}` |
-| 8 | `learned_filter.py` (uses `learned_k.py`, `transfer.py`) | `assets/d_text/params.json`, `assets/radius_table.json` |
-| 10, Table 2 | `example.py` | one test photograph as saved in `report/final_report_veriosn1/poster-example.png`, and `assets/results/*/predictions.csv` |
-| 11 | `ablation.py` (uses `loss_ablation.py`) | `assets/{d_pixel,d_feature,d_text}/training/<run>/log.csv`, `assets/results/{e_cd_text,e2_ctext,e1_ctext}` |
+Each script overwrites its figure in `assets/figures/`; the PDFs it writes are identical to those of the report.
 
-`teaser.py` and `dataset.py` show original photographs, which `figs/fetch_photos.py` fetches the first time: it reads only those ten photographs out of the test zips on Zenodo (about 60 MB instead of 13 GB) into `report/figs/photos/`. `combination.py` draws an earlier version of Figure 11 (ii), with letters and digits; it is not in the report.
+| Figure | Script (in `src/plot/`) | Data |
+|---|---|---|
+| 1 | `fig01_teaser.py` | two test photographs, and `assets/results/{baseline_sharp,baseline_a}` |
+| 2, 3 | none: drawn in draw.io, saved as `fig02_pipeline` and `fig03_hybrid` | none |
+| 4 | `fig04_otf_lobes.py` | none (the disc OTF) |
+| 5 | `fig05_dataset.py` | eight test photographs |
+| 6 | `fig06_deconv_steps.py` | `assets/results/{baseline_a,b_*}` |
+| 7, 9 | `fig07_09_class_steps.py` | `assets/results/{baseline_a,b_wiener,d_text,c_real_text,e1_ctext}` |
+| 8 | `fig08_learned_filter.py` (uses `learned_k.py`, `transfer.py`) | `assets/d_text/params.json`, `assets/radius_table.json` |
+| 10, Table 2 | `fig10_example.py` | the four images of one test photograph in `assets/inputs/fig10_views.png`, and `assets/results/*/predictions.csv` |
+| 11 | `fig11_ablation.py` (uses `loss_ablation.py`) | `assets/{d_pixel,d_feature,d_text}/training/<run>/log.csv`, `assets/results/{e_cd_text,e2_ctext,e1_ctext}` |
+
+Figures 1 and 5 show original photographs, which `src/plot/fetch_photos.py` fetches the first time: it reads only those ten photographs out of the test zips on Zenodo (about 60 MB instead of 13 GB) into `cache/photos/`.
 
 ### 5. Other analyses
 
 - **Loss audit** (only the text loss ranks the filters as accuracy does): `scripts/audit_losses.py` restores every validation photograph with a few saved filters (the start, and the ends of the pixel-loss and feature-loss runs), computes all three losses per photograph and compares them with reading accuracy. It needs the training set, a GPU and the run folders of those trainings; its docstring gives the command. The output used in the report is `assets/d_text/loss_audit.csv`.
 - **Settings of (b)**: `python scripts/tune_wiener.py sweep <output folder>` writes the configs that screen four Wiener regularization strengths on 40 training photographs, and `confirm --regularization <values>` those that compare the best two on 120 others. ADMM-TV (TV weight, ADMM penalty, iterations), DPIR (iterations, starting noise level) and RAM (noise level, tile stitching) were screened in the same way on a few dozen training photographs, with hand-written configs. The chosen settings are in `configs/b_*.yaml`.
-- **Poster figures**: `scripts/plot_main.py`, `plot_char_classes.py`, `plot_scatter.py`, `plot_filter.py` and `plot_losses.py` draw from `assets/` into `assets/figures/`; `plot_examples.py` and `plot_motivation.py`, and the example of `plot_main.py`, also need the test set of the [Setup](#setup). These scripts import `src/` and need the full installation.
 
 ## Other configurations
 

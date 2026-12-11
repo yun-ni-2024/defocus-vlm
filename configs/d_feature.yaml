@@ -3,7 +3,7 @@
 # Everything except `name` and `restore` is as in baseline_a.yaml.
 # Not evaluated: training lowered the validation accuracy (best at iteration 0, the ordinary Wiener
 # filter), so no checkpoint was chosen and assets/d_feature/params.json does not exist. Training records:
-# assets/d_feature/training/; reasoning: docs/d-loss-design.md.
+# assets/d_feature/training/.
 name: d_feature
 
 model:

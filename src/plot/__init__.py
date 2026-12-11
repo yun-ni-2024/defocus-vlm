@@ -1,1 +1,1 @@
-"""Figures of the results for the poster and the report."""
+"""Figures of the report: one script per figure (figNN_*.py), each saving to assets/figures/."""

@@ -106,7 +106,7 @@ def disc_psf(r, shape):
 
     The disc has value 1 inside radius r and 0 outside; a pixel at distance d from the centre takes
     the weight clamp(r + 0.5 - d, 0, 1), a linear approximation of the fraction of its area inside the
-    circle (rule 3 of docs/tasks-david.md). The soft edge makes the PSF differentiable in r.
+    circle. The soft edge makes the PSF differentiable in r.
 
     Args:
         r: tensor (B,) of radii in pixels.

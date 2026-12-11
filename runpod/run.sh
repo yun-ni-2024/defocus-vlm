@@ -2,7 +2,7 @@
 # Run one Python script with its arguments on a Runpod pod, inside the project environment.
 # The Runpod counterpart of slurm/gpu.sbatch: a pod has no queue, so this only sets up the
 # environment and starts the script in the background, where it keeps running after SSH ends.
-# Run from the repository root on the pod (docs/runpod.md):
+# Run from the repository root on the pod:
 #   bash runpod/run.sh NAME scripts/train_lora.py configs/train_c_real.yaml
 # The output goes to $DEFOCUS_ROOT/logs/NAME_<time>.out; follow it with tail -f.
 set -e
@@ -11,7 +11,7 @@ set -e
 NAME=$1
 shift
 
-# environment and storage locations, all on the network volume (docs/runpod.md)
+# environment and storage locations, all on the network volume
 source /workspace/venv/bin/activate
 export DEFOCUS_ROOT=/workspace/csc2529
 export HF_HOME=$DEFOCUS_ROOT/models/hf_home

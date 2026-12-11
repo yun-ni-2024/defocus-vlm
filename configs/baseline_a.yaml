@@ -1,5 +1,5 @@
 # Method (a): test photographs go straight into frozen Qwen2-VL-2B.
-# Settings follow the pilot and the GPU check of 2026-11-08 (docs/findings.md).
+# Settings follow the pilot and the GPU check of 2026-11-08.
 name: baseline_a
 
 model:

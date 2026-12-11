@@ -9,7 +9,7 @@
 #SBATCH --mem=16G
 #SBATCH -t 4:00:00
 
-# environment and storage locations (docs/cluster.md, sections 3 and 4)
+# environment and storage locations
 source /w/20261/$USER/miniforge3/bin/activate defocus-vlm
 export DEFOCUS_ROOT=/w/20261/$USER/csc2529
 export HF_HOME=$DEFOCUS_ROOT/models/hf_home

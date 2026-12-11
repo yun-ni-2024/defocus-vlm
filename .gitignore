@@ -8,7 +8,7 @@
 *.pth
 *.ckpt
 *.safetensors
-# except the adapter a trained method's final run used (docs/pipeline.md)
+# except the adapter a trained method's final run used
 !assets/*/adapter/*.safetensors
 *.bin
 *.tif
