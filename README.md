@@ -12,7 +12,21 @@ A frozen vision-language model (Qwen2-VL-2B) reads random character strings in r
 | (d) Adapted encoder | none | LoRA | `c_real_text` | `train_c_real_text_8k` | `assets/c_real_text/adapter/` (iteration 6000) |
 | (e) Hybrid | learned Wiener of (c) | LoRA trained on its output | `e1_ctext` | `train_e1_ctext` | `assets/e1_ctext/adapter/` (iteration 3000) |
 
-File names in the repository predate the report's lettering: `d_*` is the Learned Wiener (c) and `c_*` the Adapted encoder (d). The ablations of the report use `train_d_pixel` and `train_d_feature` (training loss of the filter), `c_real` (feature distillation for the encoder), `e_cd_text` (chained parts) and `e2_ctext` (a new filter for the adapter of (d)).
+**Note on (c) and (d).** During the project the adapted encoder was method (c) and the learned Wiener filter method (d), and the file names keep these letters. The report swaps the two, so that the learned Wiener filter comes right after the fixed deconvolution of (b) it builds on. Hence `d_*` files belong to the report's (c) Learned Wiener and `c_*` files to its (d) Adapted encoder.
+
+The ablations of the report use `train_d_pixel` and `train_d_feature` (training loss of the filter), `c_real` (feature distillation for the encoder), `e_cd_text` (chained parts) and `e2_ctext` (a new filter for the adapter of (d)).
+
+### Other configurations
+
+Every other config in `configs/` belongs to a run that the report does not show, or only mentions:
+
+- `baseline_sharp`: the frozen VLM on the in-focus photographs, the ceiling for every method (result in `assets/results/`).
+- `c_real`, `train_c_real*`: the adapter of (d) trained by feature distillation instead of the text loss, with its learning-rate and rank-32 variants; the report's ablation of the encoder's loss (result in `assets/results/`).
+- `train_c_real_text`, `train_c_real_text_lr1e-3`, `train_c_real_text_lr1e-4`: the 3000-iteration learning-rate comparison for (d); the best rate was run for 8000 iterations as `train_c_real_text_8k`.
+- `train_d_text`: the first, 500-iteration run of (c). `train_d_pixel*` and `train_d_feature*` (with `d_pixel`, `d_feature`): the filter trained with the pixel and feature losses, the report's loss ablation (training records in `assets/d_pixel/` and `assets/d_feature/`, not run on the test set).
+- `e_cd_feature`, `e1_cfeature`, `e2_cfeature`: the three ways of combining the two slots with the feature-distillation adapter instead of the text-loss one (results in `assets/results/`); they lead to the same conclusion as the text-loss versions in the report.
+- `b_*_calibrated`, `b_wiener_calibrated_retuned`: (b) with the radius calibrated per defocus step instead of estimated from the photograph; dropped, since every method may use only the photograph itself at test time (no saved results).
+- `b_*_smoke`: quick checks of (b) on steps 0, 7 and 19.
 
 ## 1. View the reported results
 
