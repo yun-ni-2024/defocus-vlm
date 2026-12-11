@@ -1,0 +1,12 @@
+\section{Discussion and Conclusion}
+\paragraph{Where to adapt the pipeline.}
+The strong fixed Wiener result shows that accounting for the imaging process can recover structure a frozen reader uses. Training the filter with transcription supervision adds a means to tune restoration to the reader's decision process. The hybrid goes further by training the reader on the restored inputs it receives at deployment. The resulting letter gain is largest under severe defocus. The digit comparison exposes a different behavior. A frozen reader with a learned front end can retain more of its pretrained digit recognition than a reader adapted using letter-only data.
+
+\paragraph{Limitations.}
+The dataset has one photographic setup, two fonts, and random short strings. More varied scenes might include spatially varying defocus, motion blur, and a broader range of noise levels or typography. The disk and reference spectrum assumptions may be less effective in those settings. We also used one VLM family. Additionally, the fixed and learned Wiener configurations use different radius-estimation settings, so their difference is not a controlled estimate of the effect of learning filter parameters alone. The digit results establish a specialization hypothesis for follow-up. A balanced adaptation corpus with a controlled digit fraction would help test that hypothesis. Confidence intervals over images do not capture training-seed variability.
+
+\paragraph{Conclusion.}
+Among the four fixed restorers, Wiener gives the best mean transcription score and provides the basis for the learned front end. The final hybrid gives the strongest letter recognition, retaining 89.6\% at the highest defocus level. The learned Wiener filter with the original reader performs best on unseen digits. Reporting letters and digits separately makes this trade-off visible.
+
+\paragraph{Reproducibility and acknowledgment.}
+Implementation, experiment configurations, and archived predictions are available in the \href{https://github.com/yun-ni-2024/defocus-vlm}{project repository}. ChatGPT assisted with drafting, editing, and checking the report against the experiment records.

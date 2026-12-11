@@ -1,0 +1,141 @@
+\section{Evaluation and Results}
+\label{sec:experiments}
+
+\subsection{Experimental Setup}
+\label{sec:experiments-setup}
+\para{Dataset.}
+HDC2021~\cite{hdc} provides pairs of 16-bit grayscale photographs ($2360 \times 1460$) of three lines of random characters in Times and Verdana, taken through a beam splitter by a focused and a defocused camera.
+It has 20 defocus steps, from nearly sharp (step 0) to severely blurred (step 19), each with 200 training and 40 test pairs split evenly between the fonts.
+The 4,000 training pairs contain letters only, while the 800 test pairs contain letters and digits, and every method reads only the defocused photograph.
+
+\para{Metrics.}
+We remove whitespace and align each transcription with its reference by the fewest insertions, deletions and substitutions.
+For $N$ reference characters with $e$ edits charged to them, the score of a photograph is
+\begin{equation}
+a = \max\big(0,\, 1 - e/N\big).
+\label{eq:metric}
+\end{equation}
+We report two scores:
+\begin{itemize}
+\item \textbf{Letter accuracy} counts letters, which appear in training, and measures how well a method reads.
+\item \textbf{Digit accuracy} counts digits, which never appear in training, and measures how well a method generalizes to unseen characters. It is averaged only over photographs that contain digits.
+\end{itemize}
+We average each score over the photographs of a step or of all steps, with 95\% bootstrap intervals from 2,000 resamples per step.
+
+\subsection{Fixed Deconvolution}
+\label{sec:experiments-deconv}
+\begin{figure}[!b]
+\centering
+\includegraphics[width=\linewidth]{figs/deconv_steps.pdf}
+\caption{Letter accuracy of the four restorers of \mB{} and of \mA{} across the 20 defocus steps. Bands are 95\% bootstrap intervals, and the dashed line marks 70\%, the pass level of HDC2021, as in \cref{fig:letters,fig:digits}.}
+\label{fig:fixed}
+\end{figure}
+
+We first compare the four restorers of \mB{} to choose the one that represents it in later comparisons (\cref{fig:fixed}).
+Wiener reads letters best, with 0.826 over all steps, followed by DPIR at 0.806, ADMM--TV at 0.655 and RAM at 0.495.
+Wiener and DPIR stay above the 70\% pass level up to step 16, while ADMM--TV and RAM fall below it by steps 12 and 6.
+At step 19 every restorer reads fewer than one letter in five.
+Wiener's gain restores stroke contrast where the OTF is strong and damps the unreliable frequencies near its zeros, which suits the high-contrast, sparse strokes of text.
+ADMM--TV and the learned priors of DPIR and RAM instead change the image, and may smooth away weak strokes or alter glyph details.
+DPIR comes close to Wiener but iterates a pretrained network, while Wiener is closed-form, cheap and differentiable, which lets \mC{} train its $K$ through the VLM.
+We therefore use Wiener as \mB{} from \cref{sec:experiments-main} on.
+
+\subsection{Primary Comparison}
+\label{sec:experiments-main}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/letters_steps.pdf}
+\caption{Letter accuracy of the five methods across the 20 defocus steps.}
+\label{fig:letters}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/learned_filter.pdf}
+\caption{What \mC{} learned. (i) The learned $K$ table, white at its starting value $3\times10^{-3}$. (ii) Fraction of each frequency of the sharp image kept after blur and filtering, $|\mathcal{F}\{k_r\}|^{2} / (|\mathcal{F}\{k_r\}|^{2} + K)$, at two radii.}
+\label{fig:learned-filter}
+\end{figure}
+
+
+We compare the five methods on letters, the characters that appear in training, to see how well each method reads as the blur grows (\cref{fig:letters}).
+As a reference, the dashed line marks 70\%, the pass level of the Helsinki Deblur Challenge.
+
+Baseline \mA{} can read letters up to step 5 and then collapses.
+Fixed deconvolution delays this collapse.
+\mBW{} reads well under moderate blur but breaks down after step 15.
+
+Both learned methods hold up much longer under heavy blur, and they reach almost the same letter accuracy, 0.909 for \mC{} and 0.920 for \mD{} over all steps, and 0.56 and 0.59 at step 19.
+The physical model does most of the work. With 136 parameters, adapting the image reads letters about as well as adapting the reader with 10.5M parameters.
+The learned $K$ differs from the constant in a way that depends on the radius (\cref{fig:learned-filter}, i), and under heavy blur it keeps more of the side lobes than the constant does (\cref{fig:learned-filter}, ii).
+
+\mE{} reads best at every step.
+Its letter accuracy stays above 0.89 across all 20 steps, with 0.981 over all steps and 0.896 at step 19, so the gains of the two slots add up.
+
+\subsection{Generalization Analysis}
+\label{sec:experiments-generalization}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/digits_steps.pdf}
+\caption{Digit accuracy of the five methods across the 20 defocus steps.}
+\label{fig:digits}
+\end{figure}
+
+We now compare the five methods on digits, which never appear in training, to see whether each method can read characters it has not seen (\cref{fig:digits}).
+
+\mC{} reads digits best, with 0.948 over all steps and 0.610 at step 19, similar to its own letter accuracy.
+It changes only the image, through a frequency filter that treats every stroke the same, whether it belongs to a letter or a digit.
+
+\mD{} and \mE{}, the two methods that adapt the VLM, both read digits poorly.
+\mD{} falls below \mA{}, 0.312 against 0.382 over all steps, and \mE{} falls below \mBW{}, 0.828 against 0.878.
+They mostly misread digits as letters.
+The adapter changes the reader itself, so training on letters alone likely teaches it to answer with letters.
+\mE{} still keeps far more digits than \mD{}, likely because its adapter reads the filter's output, where characters are already nearly legible, and only needs to learn corrections for ringing and noise that apply to any character.
+
+\mA{} reads some digits even at step 19, with 0.258, because at that step it writes only coordinate-like strings such as \texttt{(253,250),(747,550)}, whose digits sometimes match the reference by chance.
+
+\subsection{Qualitative Results}
+\label{sec:experiments-qualitative}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/example.pdf}
+\caption{A test photograph at defocus step 17. (i) Defocused input, (ii) output of \mBW{}, (iii) output of \mC{}, (iv) focused photograph.}
+\label{fig:example}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\input{figs/example_table.tex}
+\caption{Transcriptions of the photograph in \cref{fig:example}. Misread characters are red.}
+\label{tab:example}
+\end{table}
+
+\Cref{fig:example,tab:example} show one photograph at step 17.
+\mA{} does not read the text and writes coordinates instead.
+\mBW{} restores some strokes, and the VLM fills the rest with invented words such as POLICE AGENCY.
+\mC{} keeps three of the five digits, while \mD{} keeps one and turns 8, 7 and 6 into letters.
+\mE{} misreads only four characters.
+Our methods still fail on similar glyphs.
+\mC{} loses both 8s, and \mE{} reads u as n and 7 as T, confusions between shapes that differ mainly in the high frequencies that defocus removes.
+\mE{} also loses two digits, as its adapter still favors letters.
+
+\subsection{Ablation Study}
+\label{sec:experiments-ablations}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/ablation.pdf}
+\caption{Ablations. (i) Validation accuracy of \mC{} trained with the pixel MSE, the feature MSE and the text loss. (ii) Letter accuracy of three ways to combine the filter of \mC{} with an encoder adapter: both parts trained separately (chained), a new filter trained for the adapter of \mD{}, and a new adapter trained on the filter, which is \mE{}.}
+\label{fig:ablation}
+\end{figure}
+\para{Training loss.}
+We train \mC{} with three losses from the same start (\cref{fig:ablation}, i).
+Both MSE losses decrease during training, yet validation accuracy falls, to 0.416 with the pixel MSE and 0.805 with the feature MSE.
+Only the text loss raises it, from 0.831 to 0.904.
+
+% \para{Combination order.}
+% Chaining the separately trained modules of \mC{} and \mD{} reads letters at 0.823, below either alone.
+% Training a new filter for the fixed encoder of \mD{} raises this only to 0.871.
+% Training a new encoder on the fixed filter, as \mE{} does, reaches 0.981.
+
+\para{Combination order.}
+Combining the two slots works only when the adapter is trained on the output of the filter (\cref{fig:ablation}, ii).
+Chaining the separately trained parts reads letters at 0.823 and training a new filter for the adapter of \mD{} at 0.871, both below either part alone, while \mE{} reaches 0.981.

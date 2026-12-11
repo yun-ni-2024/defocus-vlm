@@ -1,0 +1,226 @@
+\section{Theory and Approach}
+\label{sec:method}
+
+% Fig. 2 is a figure*, which lands on the page after its source; placed here so it appears
+% at the top of the page with the Training paragraph that refers to it.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/hybrid.pdf}
+\caption{Training of the learned methods. \mC{} uses stage~1 alone, \mD{} uses stage~2 without the filter, and \mE{} runs stage~1 and then stage~2. Red dashed arrows carry the gradient of the text loss $\mathcal{L}$ (\cref{eq:text-loss}) to the trained module; locked modules stay frozen.}
+\label{fig:training}
+\end{figure*}
+
+\subsection{Pipeline Overview}
+\label{sec:method-overview}
+\para{Defocus model.}
+We model a defocused photograph as
+\begin{equation}
+y = k * x + n,
+\label{eq:forward}
+\end{equation}
+where $x$ is the sharp image, $n$ is sensor noise,
+and $k$ is the point spread function (PSF), the image that a single point of light forms on the sensor.
+We assume the same PSF applies at every pixel, thus the blur is a convolution with the PSF as a kernel.
+
+Out of focus, the sensor cuts the cone of light from the circular aperture away from its tip, so each point spreads into a disc whose radius grows with the defocus~\cite{szeliski2022}.
+We therefore model the PSF as a uniform disc $k_r$, determined only by its radius $r$ in pixels.
+In the Fourier domain, the convolution in \cref{eq:forward} becomes a product,
+\begin{equation}
+\mathcal{F}\{y\} = \mathcal{F}\{k\}\,\mathcal{F}\{x\} + \mathcal{F}\{n\},
+\label{eq:fourier}
+\end{equation}
+where $\mathcal{F}$ is the Fourier transform.
+$\mathcal{F}\{k\}$ is the optical transfer function (OTF).
+It is the factor by which the blur scales each frequency of the sharp image.
+For the disc PSF $k_r$, the OTF is~\cite{goodman2017}
+\begin{equation}
+\mathcal{F}\{k_r\} = \frac{2J_1(2\pi r|f|)}{2\pi r|f|},
+\label{eq:otf}
+\end{equation}
+where $f$ is the spatial frequency in cycles per pixel and $J_1$ is the Bessel function of the first kind.
+$\mathcal{F}\{k_r\}$ depends on $r$ and $f$ only.
+Writing $u = r|f|$, it depends on $u$ alone.
+It has a main lobe around $u = 0$, followed by rings of decreasing amplitude separated by zeros, the first at $u \approx 0.61$.
+A larger radius removes finer stroke detail.
+The blur removes the frequencies at these zeros, and frequencies near the zeros cannot be recovered by inversion alone.
+
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Method & Slot 1 (deblur filter) & Slot 2 (encoder)\\
+\midrule
+\mA & none & original\\
+\mB & \begin{tabular}[t]{@{}l@{}}Wiener, ADMM-TV,\\ DPIR or RAM\end{tabular} & original\\
+\mC & learned Wiener (trained) & original\\
+\mD & none & LoRA (trained)\\
+\mE & learned Wiener (trained) & LoRA (trained)\\
+\bottomrule
+\end{tabular}
+\caption{Contents of the two slots of \cref{fig:pipeline} in each method.}
+\label{tab:methods}
+\end{table}
+
+\para{Two-slot pipeline.}
+We read the text in a defocused photograph with the pipeline in \cref{fig:pipeline}.
+A deblur filter first processes the blurred photograph in the image domain,
+and a vision-language model (VLM), Qwen2-VL-2B-Instruct~\cite{qwen}, then transcribes the result.
+Inside the VLM, a vision encoder turns the image into visual tokens, a projector maps them into the embedding space of the language model, and the language model generates the transcription from a fixed prompt.
+We score a transcription by its character accuracy, one minus its edit distance to the ground truth divided by the length of the ground truth.
+
+The pipeline can be improved for reading blurred inputs at two places.
+Slot~1 is the deblur filter: it restores the input image itself using an optical model of the blur.
+Slot~2 is the vision encoder: it can learn to interpret blurred or restored images directly.
+We keep the projector and the language model frozen. The frozen VLM already reads sharp photographs almost perfectly, so the failure under blur is more impacted by the visual tokens rather than text generation.
+
+The methods we compare are different ways of filling the two slots (\cref{tab:methods}).
+\mA{} leaves both unchanged as a baseline.
+\mB{} applies one of four fixed deconvolution methods in slot~1 (\cref{sec:method-deconv}).
+\mC{} trains a Wiener filter in slot~1 (\cref{sec:method-learned-wiener}).
+\mD{} adapts slot~2 only (\cref{sec:method-encoder}).
+\mE{} combines the trained filter with an adapted encoder, training them in two stages (\cref{sec:method-combination}).
+
+\para{Training.}
+Character accuracy is piecewise constant in the trained parameters and gives no useful gradient, so we train the slots with a differentiable surrogate, the text loss (\cref{fig:training}).
+It is the negative log-likelihood of the correct transcription.
+For a photograph $y$ whose ground-truth text $t$ has tokens $t_1, \dots, t_T$, we feed the image, the prompt and the text to the VLM in one forward pass (teacher forcing~\cite{williams1989}) and average the negative log-probability of each correct token,
+\begin{equation}
+\mathcal{L}(y, t) = -\frac{1}{T}\sum_{k=1}^{T}\log p(t_k \mid t_{<k}, y),
+\label{eq:text-loss}
+\end{equation}
+where $p$ is the next-token distribution of the VLM, which depends on $y$ through the two slots.
+We minimize the mean of $\mathcal{L}$ over a batch.
+
+\subsection{\texorpdfstring{\textsc{Deconvolution}}{Deconvolution}}
+\label{sec:method-deconv}
+% Method B run revisions: Wiener af43dd2, ADMM-TV 9b12e38, DPIR 2aa2e0d, RAM 8b6f657.
+% All archived test configs specify radius: estimated and share identical estimator source.
+
+\mB{} restores the photograph with a fixed method before the frozen VLM reads it.
+It first estimates the radius $\hat r$ of each photograph, which sets the disc PSF $k_{\hat r}$ of \cref{eq:forward}.
+
+\para{Radius estimate.}
+We estimate $\hat r$ blindly from the radially averaged power spectrum of the photograph, leaving out frequencies near the axes, where the lines of text add strong streaks.
+The zeros of the disc OTF (\cref{eq:otf}) leave dark rings whose positions depend only on $r$.
+One fit chooses the radius whose rings best match the spectrum, and a second fits the spectrum as the mean spectrum of in-focus training photographs attenuated by $|\mathcal{F}\{k_r\}|^2$.
+We take the ring fit when the two agree within 10\% and the reference fit otherwise.
+When the reference fit falls below 3 pixels, a spectral cutoff check tells a nearly sharp photograph from a strongly blurred one, for which we take the ring fit.
+When the estimate is at most 12 pixels, we refine it by fitting disc-blurred step edges to intensity profiles across strokes.
+
+\para{Four restorers.}
+All four use the disc PSF $k_{\hat r}$.
+Wiener deconvolution inverts the blur in the frequency domain with a constant regularization $K$ (\cref{eq:wiener})~\cite{wiener1949,gonzalez2018}.
+ADMM--TV solves the deconvolution with a total-variation prior by ADMM~\cite{boyd}.
+DPIR alternates data-consistency steps with a pretrained denoiser~\cite{dpir}, and RAM feeds the blur operator to a pretrained reconstruction network~\cite{ram}.
+Both process 512-pixel tiles with 64 pixels of context and keep the tile centers.
+
+\para{Settings.}
+We choose the settings of each restorer by character accuracy on training photographs.
+For Wiener we screen $K$ from $3\times10^{-4}$ to $10^{-2}$ and select $10^{-3}$.
+We use a TV weight $\lambda = 10^{-3}$ with 30 ADMM iterations, four DPIR iterations with the denoiser noise level decreasing from $49/255$ to $0.01$, and a noise level $\sigma = 0.04$ for RAM.
+
+\subsection{\texorpdfstring{\textsc{Learned Wiener}}{Learned Wiener}}
+\label{sec:method-learned-wiener}
+\para{Base filter.}
+We build \mC{} on Wiener deconvolution~\cite{wiener1949,gonzalez2018},
+\begin{equation}
+\hat{x} = \mathcal{F}^{-1}\left\{\frac{\overline{\mathcal{F}\{k_{\hat r}\}}}{|\mathcal{F}\{k_{\hat r}\}|^{2} + K}\,\mathcal{F}\{y\}\right\}.
+\label{eq:wiener}
+\end{equation}
+where $\hat{x}$ is the restored image, $\mathcal{F}^{-1}$ the inverse Fourier transform and the bar complex conjugation.
+It is closed-form, differentiable and cheap, and it has no learned prior that could invent strokes.
+Once $\hat r$ fixes the PSF, its only free quantity is the regularization $K$.
+Prior learned deconvolution learns such a regularization in the frequency domain~\cite{kruse2017} or applies Wiener inversion to learned features~\cite{dong}.
+At frequencies where $|\mathcal{F}\{k_{\hat r}\}|^{2} \gg K$ the filter inverts the blur, and where $|\mathcal{F}\{k_{\hat r}\}|^{2} \ll K$ it suppresses the frequency.
+Wiener is also the strongest of the four fixed restorers in our comparison (\cref{sec:experiments-deconv}).
+
+\para{Learned regularization.}
+\mB{} uses one constant $K$ for every radius and every frequency, so a single value must serve both light and heavy blur, and its accuracy falls sharply under heavy blur in our evaluation (\cref{sec:experiments-main}).
+
+The textbook choice $K = 1/\mathrm{SNR}$ does not solve this either.
+It minimizes the mean squared error over pixels~\cite{gonzalez2018}, which weights every pixel equally and is therefore dominated by the background of a text photograph.
+To avoid amplifying noise, it also suppresses frequencies with a low signal-to-noise ratio, and after defocus these are the frequencies that still carry the stroke edges separating similar glyphs.
+Thus we need to learn $K$ for reading instead of deriving it.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/otf_lobes.pdf}
+\caption{Squared OTF of the disc PSF on a log scale. Top, against $|f|$ for three radii. Bottom, against $u = r|f|$, with the level $K = 3\times10^{-4}$ dashed, the parts below it in red, the range of the learned $K$ table shaded in red, and the constant-$K$ range in grey.}
+\label{fig:otf}
+\end{figure}
+
+\para{Parameterization.}
+We make $K$ depend on frequency and radius through a small table,
+\begin{equation}
+K(f, \hat r) = \exp\big(\theta(\hat r|f|,\, \hat r)\big),
+\label{eq:learned-k}
+\end{equation}
+where $\theta$ holds one value for each pair of 16 knots of $u = \hat r|f|$ on $[0, 4]$ and 8 radius bins between 8 and 210 pixels, read by linear interpolation.
+The exponential keeps $K$ positive.
+The table has only 128 entries, each the regularization of one frequency band at one blur size, so the learned filter stays small and can be inspected directly.
+
+We index the table by $u$ rather than by $f$ because the ranges of frequencies that matter move with the radius.
+The OTF of radius $r$ is one curve stretched along $f$ by $1/r$, so its lobes and zeros sit at $f = u/r$ (\cref{fig:otf}, top).
+The choice of $K$ matters most near the zeros, where $|\mathcal{F}\{k_r\}|^{2}$ falls to the level of $K$ and $K$ decides whether weak stroke detail is recovered or noise is amplified.
+We take this level as $3 \times 10^{-4}$, the smallest $K$ screened for \mB{}, and mark where the OTF falls below it in red (\cref{fig:otf}, bottom).
+In $f$ these ranges differ for every radius, but in $u$ they coincide for all radii (\cref{fig:otf}, bottom), so one grid of knots covers them at every radius.
+The table covers these dips up to $u = 4$ and holds $K$ constant beyond, where every side lobe stays below this level.
+
+The filter uses $s\hat r$ in place of $\hat r$, both for the PSF and in \cref{eq:learned-k}, with a learned scale $s$ for each radius bin that corrects systematic errors of $\hat r$ and brings the filter to 136 parameters.
+The training starts from a Wiener filter with $K = 3 \times 10^{-3}$.
+
+\para{Choice of loss.}
+We train the filter with the text loss (\cref{eq:text-loss}), backpropagating through the frozen VLM as in task-driven restoration~\cite{liu,urie2020} (stage~1 of \cref{fig:training}).
+A surrogate for accuracy should meet three requirements.
+\begin{enumerate}[(i), nosep, leftmargin=*]
+\item \textbf{Measured on the text.} It scores the transcription the VLM reads, not an intermediate image or feature.
+\item \textbf{No reward for averages.} It does not prefer an average of plausible answers.
+\item \textbf{Alignment with accuracy.} It falls when accuracy rises.
+\end{enumerate}
+
+Any loss that simply averages errors, such as an MSE on pixels or on visual tokens, violates requirement (ii).
+It is minimized by the mean of all sharp images consistent with the blurred one~\cite{blau2018}, and when a blurred glyph could be a c or an e, this mean overlays both and cannot be read.
+In our attempts, we tried the pixel MSE to the sharp photograph and with the MSE between the visual tokens of the restored and the sharp photograph.
+Both losses decreased during training, yet validation accuracy decreased too.
+
+The text loss meets all three requirements.
+It scores the text itself; it rises whenever the VLM is unsure of a letter, so an averaged image is penalized rather than rewarded; and it upper-bounds the token error rate~\cite{bartlett2006}, so lowering it drives the error down.
+When we score saved filters with all three losses, only the text loss orders them as accuracy does (\cref{sec:experiments-ablations}).
+
+\subsection{\texorpdfstring{\textsc{Adapted encoder}}{Adapted encoder}}
+\label{sec:method-encoder}
+Instead of restoring the image, \mD{} teaches the vision encoder to produce useful visual tokens from the blurred photograph itself.
+The projector and the language model stay frozen, and the encoder reads the photograph (stage~2 of \cref{fig:training}).
+
+We adapt the encoder with low-rank adaptation (LoRA)~\cite{lora}.
+Each adapted weight $W$ becomes $W + BA$, where $W$ is frozen and only the low-rank factors $A$ and $B$ are trained.
+We use rank 16 and scale 32 on the attention projections and the MLP layers of all 32 blocks of the encoder, and keep the token merger frozen, which gives 10.5M trainable parameters.
+
+A common way to adapt an encoder to degraded inputs is feature distillation, which pulls the visual features of the degraded image toward those of the clean image~\cite{maa,unidoc}.
+It is an MSE on visual features, so it violates requirement (ii) of \cref{sec:method-learned-wiener} for the same reason.
+We therefore train the vision encoder with the same text loss (\cref{eq:text-loss}), and our feature-distillation version reaches lower accuracy (\cref{sec:experiments-ablations}).
+
+\subsection{\texorpdfstring{\textsc{Hybrid}}{Hybrid}}
+\label{sec:method-combination}
+\mE{} puts \mC{} in slot~1 and \mD{} in slot~2.
+Its training follows \cref{fig:training}. Stage~1 trains the filter, and stage~2 fixes it and trains a new vision encoder on its outputs with the text loss.
+
+The order follows the rule that the vision encoder must be trained on the images it receives at test time.
+Simply chaining the separately trained modules of \mC{} and \mD{} reads worse than either alone, because the vision encoder of \mD{} was trained on raw blurred photographs and the filtered images differ from them (\cref{sec:experiments-ablations}).
+
+Training a new filter for the fixed vision encoder of \mD{} does not close this gap either.
+The encoder of \mD{} has adapted to raw blurred photographs, so restoring the image moves its input away from what it learned to read, and a filter trained for it gains little from restoration.
+
+Fixing the filter first and then training the vision encoder on its outputs gives the vision encoder a stable, partly restored input.
+
+\subsection{Implementation Details}
+\label{sec:method-implementation}
+We implement all methods in PyTorch with Hugging Face Transformers and PEFT, and take DPIR and RAM from DeepInverse.
+Every method reads the same images.
+Each photograph is scaled so that its 99.5th percentile is white, the deblur filter runs at the native resolution of $2360 \times 1460$ after reflection padding, which keeps the FFT from wrapping the borders, and the result is resized to 1024 pixels on the long side before the Qwen processor.
+Qwen decodes greedily with at most 48 new tokens.
+We train \mC{} with Adam for 2,000 iterations on 8 photographs per step, and the adapters of \mD{} and \mE{} with AdamW at a learning rate of $3 \times 10^{-4}$ for 8,000 iterations on 2 photographs per step.
+For every trained method we hold out every tenth training photograph for validation and keep the checkpoint with the best validation accuracy.
+Each run uses a single GPU (RTX A4500).

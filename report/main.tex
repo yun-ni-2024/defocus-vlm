@@ -1,0 +1,65 @@
+% CVPR 2026 Paper Template; see https://github.com/cvpr-org/author-kit
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+%%%%%%%%% PAPER TYPE  - PLEASE UPDATE FOR FINAL VERSION
+\usepackage{cvpr}              % To produce the CAMERA-READY version
+% \usepackage[review]{cvpr}      % To produce the REVIEW version
+% \usepackage[pagenumbers]{cvpr} % To force page numbers, e.g. for an arXiv version
+
+% Import additional packages in the preamble file, before hyperref
+\input{preamble}
+
+% It is strongly recommended to use hyperref, especially for the review version.
+% hyperref with option pagebackref eases the reviewers' job.
+% Please disable hyperref *only* if you encounter grave issues, 
+% e.g. with the file validation for the camera-ready version.
+%
+% If you comment hyperref and then uncomment it, you should delete *.aux before re-running LaTeX.
+% (Or just hit 'q' on the first LaTeX run, let it finish, and you should be clear).
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+% Bold run-in paragraph heading
+\newcommand{\para}[1]{\smallskip\noindent\textbf{#1}~}
+% Method labels, identical to the poster and the plot legends
+\newcommand{\method}[2]{(#1)~\textsc{#2}}
+\newcommand{\mA}{\method{a}{Frozen}}
+\newcommand{\mB}{\method{b}{Deconvolution}}
+% (b) represented by its strongest restorer, Wiener (Sec. 4.2 on)
+\newcommand{\mBW}{\method{b}{Wiener}}
+\newcommand{\mC}{\method{c}{Learned Wiener}}
+\newcommand{\mD}{\method{d}{Adapted encoder}}
+\newcommand{\mE}{\method{e}{Hybrid}}
+
+%%%%%%%%% PAPER ID  - PLEASE UPDATE
+\def\paperID{*****} % *** Enter the Paper ID here
+\def\confName{CVPR}
+\def\confYear{2026}
+
+%%%%%%%%% TITLE - PLEASE UPDATE
+\title{Reading Text Through Real Defocus Blur with a Vision-Language Model}
+
+%%%%%%%%% AUTHORS - PLEASE UPDATE
+\author{Yun Ni \qquad Jing-Wei (David) Chen\\
+University of Toronto
+}
+
+\begin{document}
+\maketitle
+\input{sec/0_abstract}
+\input{sec/1_intro}
+\input{sec/2_related}
+\input{sec/3_approach}
+\input{sec/4_evaluation}
+\input{sec/5_discussion}
+{
+    \small
+    \bibliographystyle{ieeenat_fullname}
+    \bibliography{main}
+}
+
+% WARNING: do not forget to delete the supplementary pages from your submission 
+% \input{sec/template/X_suppl}
+
+\end{document}

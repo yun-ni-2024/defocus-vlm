@@ -1,0 +1,44 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Limitations}
+\label{sec:discussion-limitations}
+\para{Dataset.}
+All photographs come from one camera setup, with two fonts and short random strings.
+
+\para{PSF model.}
+We model the PSF as a uniform disc and did not measure how far the real PSF departs from it.
+
+\para{One VLM.}
+We test only Qwen2-VL-2B.
+
+\para{Adapted module.}
+Inside the VLM we adapt only the vision encoder, and did not test adapting the projector or the language model.
+
+\subsection{Future Work}
+\label{sec:discussion-future}
+\para{More data.}
+Photographs with spatially varying defocus and other kinds of blur would test how far the methods carry over.
+% For spatially varying defocus, the filter of \mC{} can estimate a radius per image tile and keep the same table.
+
+\para{Measured PSF.}
+The line targets of HDC2021 measure the real PSF, which could replace the disc in the filter.
+
+\para{Other VLMs.}
+Other VLM families would show whether the ranking of the methods holds.
+% The filter of \mC{} has 136 parameters and is cheap to retrain for each reader.
+
+% \para{Several seeds.}
+% Training each learned method with several seeds would add the variation over training to the intervals.
+
+\para{Other modules.}
+Adapting the projector or the language model with LoRA would show where in the VLM adaptation helps most.
+
+\subsection{Broader Implications}
+\label{sec:discussion-implications}
+Restoration for a model reader should be judged by what the model reads, not by closeness to a sharp photograph.
+A physical model before the reader generalizes while learning inside it specializes, and the reader should be trained on the restored images it receives.
+
+Defocused text is common.
+\mC{} keeps the VLM unchanged and still reads unseen characters, so it suits a general assistant.
+\mE{} reads best but specializes the reader, so it suits one kind of text, such as serial numbers.
