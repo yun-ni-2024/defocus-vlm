@@ -6,11 +6,11 @@ text from the defocused camera (CAM02). Under each image is the transcription of
 read from assets/results/{baseline_sharp,baseline_a}/predictions.csv, with misread characters in red
 (the minimal edit alignment of the metric, as in figs/example.py).
 
-Data: the two original HDC2021 photographs; set HDC_TEST to the folder that holds steps_5_to_9/.
+Data: the two original HDC2021 photographs, kept in figs/photos/ and fetched from Zenodo by
+figs/fetch_photos.py when missing (about 10 MB of the test set, no full download).
 Run: python figs/teaser.py   (from the report folder; needs numpy, matplotlib, Pillow, rapidfuzz)
 """
 import csv
-import os
 import sys
 from pathlib import Path
 
@@ -21,25 +21,28 @@ from rapidfuzz.distance import Levenshtein
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from fetch_photos import fetch, photo_path  # noqa: E402  fetches the shown photographs from Zenodo
 
 RESULTS = HERE.parents[1] / "assets" / "results"
-HDC_TEST = Path(os.environ.get("HDC_TEST", HERE.parents[2] / "poster" / "defocus_root" / "data" / "hdc2021" / "test"))
 FILE = "focusStep_7_timesR_size_30_sample_0001.tif"
 CROP = (272, 287, 2013, 1144)   # left, top, right, bottom: the three text lines with a 60-pixel margin
-PANELS = (("CAM01_focused", "baseline_sharp", "In focus"),
-          ("CAM02_blurred", "baseline_a", "Out of focus"))
+PANELS = (("CAM01", "baseline_sharp", "In focus"),
+          ("CAM02", "baseline_a", "Out of focus"))
 
 
 def photo(camera):
     """Load one photograph, crop it to the text and scale its 99.5th percentile to white.
 
     Args:
-        camera: CAM01_focused or CAM02_blurred.
+        camera: CAM01 (in focus) or CAM02 (defocused).
 
     Returns:
         2-D float array in [0, 1].
     """
-    a = np.asarray(Image.open(HDC_TEST / "steps_5_to_9" / camera / FILE)).astype(float)
+    # the photograph of sample 1 at step 7, fetched once from Zenodo if it is not there yet
+    if not photo_path(7, camera).exists():
+        fetch(steps=(7,))
+    a = np.asarray(Image.open(photo_path(7, camera))).astype(float)
     left, top, right, bottom = CROP
     return np.clip(a[top:bottom, left:right] / np.percentile(a, 99.5), 0, 1)
 

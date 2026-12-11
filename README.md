@@ -20,39 +20,65 @@ The ablations of the report use `train_d_pixel` and `train_d_feature` (training 
 
 ## Repository layout
 
-| Folder | Contents |
-|---|---|
-| `src/data/` | HDC2021 index (which sharp and blurred photographs belong together, what they say) and image loading |
-| `src/vlm/` | Qwen2-VL-2B as a text reader, the text loss, and the differentiable input formatting used to train the filter |
-| `src/restore/` | Slot 1 at test time: identity, Wiener, ADMM-TV, DPIR, RAM and the trained Wiener filter |
-| `src/frontend/` | The learnable Wiener filter of (c) and its training loop |
-| `src/adapt/` | LoRA on the vision encoder for (d) and (e), trained with the text loss or by feature distillation |
-| `src/psf_backup/`, `src/psf/` | Blind estimation of the disc radius from a photograph's power spectrum (`psf_backup` serves (c) and (e), `psf` adds an edge refinement for (b)), and calibration from line targets |
-| `src/eval/` | Character accuracy, letter and digit accuracy, per-step bootstrap intervals |
-| `src/plot/` | Figures of the poster and analysis figures |
-| `src/utils/` | Configs and run folders: every run records its config, the commit and the machine it ran on |
-| `scripts/` | Command-line entry points: `evaluate.py`, `train_wiener.py`, `train_lora.py`, `download_hdc.py`, `estimate_radii.py`, `audit_losses.py` and checks |
-| `configs/` | One YAML file per evaluation or training run |
-| `assets/` | Final checkpoints with their training records (`assets/<config>/`) and the final test run of every method (`assets/results/<config>/`) |
-| `results/` | Letter and digit accuracy per step of the reported methods, and `score_classes.py` that computes them |
-| `report/` | LaTeX source of the report; `report/figs/` holds the script of every figure |
-| `docs/` | Design notes and the experiment log written during the project |
-| `slurm/`, `runpod/` | Job templates for the CSLab cluster and Runpod GPU pods |
+```
+.
+├── src/                    project code, imported by the scripts
+│   ├── data/               HDC2021 index (which photographs pair up, what they say) and image loading
+│   ├── vlm/                Qwen2-VL-2B as a text reader, the text loss, differentiable input formatting
+│   ├── restore/            slot 1 at test time: identity, Wiener, ADMM-TV, DPIR, RAM, trained Wiener filter
+│   ├── frontend/           the learnable Wiener filter of (c) and its training loop
+│   ├── adapt/              LoRA on the vision encoder for (d) and (e), text loss or feature distillation
+│   ├── psf_backup/         blind disc-radius estimate from the power spectrum, used by (c) and (e)
+│   ├── psf/                the same estimate with an edge refinement for light blur, used by (b); calibration
+│   ├── eval/               character accuracy, letter and digit accuracy, per-step bootstrap intervals
+│   ├── plot/               poster and analysis figures
+│   └── utils/              configs and run folders: each run records its config, commit and machine
+├── scripts/                command-line entry points (evaluate, train, download, estimate radii, checks, plots)
+├── configs/                one YAML file per evaluation or training run
+├── assets/
+│   ├── <config>/           final checkpoint of a trained method and its training records
+│   ├── results/<config>/   final test run of every method: transcriptions and per-step accuracy
+│   └── figures/            rendered poster and analysis figures
+├── results/                letter and digit accuracy per step of the reported methods, and the script for it
+├── report/                 LaTeX source of the report
+│   └── figs/               the script of every figure in the report
+├── docs/                   design notes and experiment log written during the project
+├── slurm/, runpod/         job templates for the CSLab cluster and Runpod GPU pods
+├── requirements.txt        pinned Python packages
+└── README.md
+```
+
+## Data
+
+The project uses the [Helsinki Deblur Challenge 2021](https://www.fips.fi/HDC2021.php) dataset (CC BY 4.0). A beam splitter lets an in-focus camera (CAM01) and a defocused camera (CAM02) photograph the same printed text: three lines of random letters and digits in Times or Verdana. The defocused camera is set to 20 defocus steps, from nearly sharp (step 0) to severely blurred (step 19). Every step has 200 training and 40 test pairs of 16-bit grayscale photographs (2360 × 1460), split evenly between the fonts. The training text contains letters only; the test text contains letters and digits.
+
+| Split | Zenodo record | Files | Size |
+|---|---|---|---|
+| test | [5713637](https://zenodo.org/records/5713637) | 4 zips, five steps each | 13.3 GB (16 GB extracted) |
+| training | [4916176](https://zenodo.org/records/4916176) (version 1.1) | 20 zips, one per step | about 50 GB |
+
+`python scripts/download_hdc.py test|train|all` downloads the chosen split into `$DEFOCUS_ROOT/data/hdc2021/` (see [Setup](#setup)). It resumes a partial download, checks each zip's MD5 against the value Zenodo publishes, extracts it and deletes the zip; files already extracted are skipped, so it can be run again after an interruption. It uses only the Python standard library. The result is
+
+```
+$DEFOCUS_ROOT/data/hdc2021/
+├── test/steps_<a>_to_<b>/CAM01_focused|CAM02_blurred/focusStep_<N>_<font>_size_30_sample_<k>.tif
+└── train/step<N>/<Times|Verdana>/CAM01|CAM02/focusStep_<N>_<font>_size_30_sample_<k>.tif
+```
+
+Viewing the results and redrawing the report figures need no download (see [Usage](#usage)).
 
 ## Setup
 
-To only look at the reported results, skip to [Usage, Section 1](#1-view-the-reported-results); it needs no setup.
+To only look at the reported results or redraw the report figures, skip to [Usage](#usage); Sections 1 and 4 need none of this setup.
 
 ### Requirements
 
-- Linux with internet access and Python 3.11 with the `venv` module.
-- An NVIDIA GPU with bfloat16 support and a driver that matches the installed PyTorch CUDA build.
-- Disk space: the HDC2021 test set is about **13.3 GB to download and 16 GB after extraction** (the training set, needed only to retrain, about 50 GB), plus room for temporary archives, packages and model weights.
-- To rebuild the report figures: a LaTeX distribution (TeX Live or MiKTeX) with the `mathptmx` package, which matplotlib uses to set the figures' text.
+- To redraw the figures: any machine with Python 3, and a LaTeX distribution (TeX Live or MiKTeX) with the `mathptmx` package, which matplotlib uses to set the figures' text. No GPU.
+- To evaluate or train: Linux with internet access, Python 3.11 with the `venv` module, and an NVIDIA GPU with bfloat16 support and a driver that matches the installed PyTorch CUDA build. The disk space of the [data](#data), plus room for temporary archives, packages and model weights.
 
 ### Install
 
-Run all commands from the folder that contains this README.
+Run all commands from the folder that contains this README. `DEFOCUS_ROOT` is the folder for everything that is not in the repository: the dataset, the model weights, the run folders of evaluation and training, and the radius caches.
 
 ```bash
 export DEFOCUS_ROOT="$HOME/defocus-repro"
@@ -69,6 +95,8 @@ In a new terminal, set `DEFOCUS_ROOT`, activate the environment and set `HF_HOME
 
 ### Data and model
 
+Download the test set (see [Data](#data)) and the model weights, then check that all 800 test pairs are found:
+
 ```bash
 python scripts/download_hdc.py test
 python - <<'PYTHON'
@@ -83,7 +111,7 @@ PYTHON
 python -c 'from src.data.hdc import test_samples; n = len(test_samples()); assert n == 800, f"Expected 800 test images, found {n}"; print(f"{n} test images found")'
 ```
 
-The download script extracts the test set to `$DEFOCUS_ROOT/data/hdc2021/test/`, where the evaluator looks for it. For an existing copy, place or link its `test/` folder there; it should directly contain `steps_0_to_4/` to `steps_15_to_19/`. DPIR and RAM download their own pretrained weights on first use.
+For an existing copy of HDC2021, place or link its `test/` folder at `$DEFOCUS_ROOT/data/hdc2021/test/` instead. DPIR and RAM download their own pretrained weights on first use.
 
 ### Checkpoints and radius cache
 
@@ -143,7 +171,13 @@ python scripts/evaluate.py configs/c_real_text.yaml    # (d) Adapted encoder
 python scripts/evaluate.py configs/e1_ctext.yaml       # (e) Hybrid
 ```
 
-Each run prints its folder (`run folder: ...`). Score its letters and digits with
+Each run writes `$DEFOCUS_ROOT/runs/<config name>_<time>/` and prints it (`run folder: ...`). The folder holds
+
+- `predictions.csv`: one row per test photograph (`step`, `font`, `number`, `file`, `truth`, `prediction`, `accuracy`), where `accuracy` is the character accuracy of the whole transcription;
+- `summary.csv`: per step the number of photographs, the mean character accuracy and its 95% bootstrap interval (`step`, `n`, `mean`, `ci_low`, `ci_high`);
+- `config.yaml` and `meta.json`: the config and the commit and machine of the run.
+
+The runs saved in `assets/results/` are such folders. Score a run's letters and digits with
 
 ```bash
 python results/score_classes.py "/path/to/new/run"
@@ -172,7 +206,34 @@ On one RTX A4500 the filter trains in about 1.5 hours and each adapter in about 
 
 ### 4. Rebuild the report figures
 
-The scripts in `report/figs/` draw every figure of the report from `assets/` (run them from `report/`, e.g. `python figs/class_steps.py`); `latexmk -pdf main.tex` in `report/` then builds the report. `teaser.py` and `dataset.py` also need the original photographs they show (folders set by `HDC_TEST` and `HDC_PAIRS`).
+This needs no dataset and no GPU, only a few packages and LaTeX (see [Requirements](#requirements)):
+
+```bash
+python -m pip install numpy matplotlib rapidfuzz pillow
+cd report
+python figs/class_steps.py        # any script of the table below
+latexmk -pdf main.tex             # build the report
+```
+
+| Figure | Script (in `report/figs/`) | Data |
+|---|---|---|
+| 1 | `teaser.py` | two test photographs, and `assets/results/{baseline_sharp,baseline_a}` |
+| 2, 3 | drawn in draw.io (`pipeline.pdf`, `hybrid.pdf`) | none |
+| 4 | `otf_lobes.py` | none (the disc OTF) |
+| 5 | `dataset.py` | eight test photographs |
+| 6 | `deconv_steps.py` | `assets/results/{baseline_a,b_*}` |
+| 7, 9 | `class_steps.py` (`letters_steps.pdf`, `digits_steps.pdf`) | `assets/results/{baseline_a,b_wiener,d_text,c_real_text,e1_ctext}` |
+| 8 | `learned_filter.py` (uses `learned_k.py`, `transfer.py`) | `assets/d_text/params.json`, `assets/radius_table.json` |
+| 10, Table 2 | `example.py` | one test photograph as saved in `report/final_report_veriosn1/poster-example.png`, and `assets/results/*/predictions.csv` |
+| 11 | `ablation.py` (uses `loss_ablation.py`) | `assets/{d_pixel,d_feature,d_text}/training/<run>/log.csv`, `assets/results/{e_cd_text,e2_ctext,e1_ctext}` |
+
+`teaser.py` and `dataset.py` show original photographs, which `figs/fetch_photos.py` fetches the first time: it reads only those ten photographs out of the test zips on Zenodo (about 60 MB instead of 13 GB) into `report/figs/photos/`. `combination.py` draws an earlier version of Figure 11 (ii), with letters and digits; it is not in the report.
+
+### 5. Other analyses
+
+- **Loss audit** (only the text loss ranks the filters as accuracy does): `scripts/audit_losses.py` restores every validation photograph with a few saved filters (the start, and the ends of the pixel-loss and feature-loss runs), computes all three losses per photograph and compares them with reading accuracy. It needs the training set, a GPU and the run folders of those trainings; its docstring gives the command. The output used in the report is `assets/d_text/loss_audit.csv`.
+- **Settings of (b)**: `python scripts/tune_wiener.py sweep <output folder>` writes the configs that screen four Wiener regularization strengths on 40 training photographs, and `confirm --regularization <values>` those that compare the best two on 120 others. ADMM-TV (TV weight, ADMM penalty, iterations), DPIR (iterations, starting noise level) and RAM (noise level, tile stitching) were screened in the same way on a few dozen training photographs, with hand-written configs. The chosen settings are in `configs/b_*.yaml`.
+- **Poster figures**: `scripts/plot_main.py`, `plot_char_classes.py`, `plot_scatter.py`, `plot_filter.py` and `plot_losses.py` draw from `assets/` into `assets/figures/`; `plot_examples.py` and `plot_motivation.py`, and the example of `plot_main.py`, also need the test set of the [Setup](#setup). These scripts import `src/` and need the full installation.
 
 ## Other configurations
 
@@ -185,3 +246,7 @@ Every other config in `configs/` belongs to a run that the report does not show,
 - `e_cd_feature`, `e1_cfeature`, `e2_cfeature`: the three ways of combining the two slots with the feature-distillation adapter instead of the text-loss one (results in `assets/results/`); they lead to the same conclusion as the text-loss versions in the report.
 - `b_*_calibrated`, `b_wiener_calibrated_retuned`: (b) with the radius calibrated per defocus step instead of estimated from the photograph; dropped, since every method may use only the photograph itself at test time (no saved results).
 - `b_*_smoke`: quick checks of (b) on steps 0, 7 and 19.
+
+## Acknowledgements
+
+The HDC2021 photographs are by Juvonen, Siltanen and Silva de Moura (Finnish Inverse Problems Society), under CC BY 4.0. The reader is [Qwen2-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen2-VL-2B-Instruct) (Apache 2.0). DPIR and RAM come from [DeepInverse](https://deepinv.org/) (BSD 3-Clause).

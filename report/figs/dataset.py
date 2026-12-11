@@ -5,11 +5,11 @@ Writes figs/dataset.pdf next to this script, one column wide with 10 pt text set
 aspect ratio of the panels of figs/example.py (413 x 212), cropped around the text of the focused
 photograph; the defocused photograph uses the same crop.
 
-Data: the eight photographs (step{SS}_CAM01.tif, step{SS}_CAM02.tif, sample 1 of the HDC2021 test set),
-in the folder given by HDC_PAIRS; they are fetched from Zenodo record 5713637.
+Data: the eight photographs (sample 1 of the HDC2021 test set), kept in figs/photos/ and fetched from
+Zenodo record 5713637 by figs/fetch_photos.py when missing (about 50 MB, no full download).
 Run: python figs/dataset.py   (from the report folder; needs numpy, matplotlib, Pillow)
 """
-import os
+import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -17,7 +17,8 @@ import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-PAIRS = Path(os.environ.get("HDC_PAIRS", "hdc"))
+sys.path.insert(0, str(HERE))
+from fetch_photos import fetch, photo_path  # noqa: E402  fetches the shown photographs from Zenodo
 STEPS = (0, 6, 12, 19)
 ASPECT = 413 / 212      # width / height of every panel, as in figs/example.py
 MARGIN = 110            # pixels kept around the text
@@ -33,7 +34,10 @@ def load(step, cam):
     Returns:
         2-D float array in [0, 1].
     """
-    a = np.asarray(Image.open(PAIRS / f"step{step:02d}_{cam}.tif")).astype(float)
+    # fetched once from Zenodo if it is not there yet
+    if not photo_path(step, cam).exists():
+        fetch(steps=STEPS)
+    a = np.asarray(Image.open(photo_path(step, cam))).astype(float)
     return np.clip(a / np.percentile(a, 99.5), 0, 1)
 
 
