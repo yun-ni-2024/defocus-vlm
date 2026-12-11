@@ -40,7 +40,7 @@ python -c 'from src.data.hdc import test_samples; n = len(test_samples()); asser
 
 If you open a new terminal, set the same `DEFOCUS_ROOT`, activate its virtual environment, and set `HF_HOME` and `TORCH_HOME` again.
 
-A and Wiener can run after this setup. DPIR and RAM also download their own pretrained weights on first use. For C and E, copy the included adapters into the locations specified by their evaluation configs. For D and E, generate the shared radius cache first.
+(a) Frozen and (b) Wiener can run after this setup. DPIR and RAM also download their own pretrained weights on first use. For (d) Adapted encoder and (e) Hybrid, copy the included adapters into the locations specified by their evaluation configs. For (c) Learned Wiener and (e) Hybrid, generate the shared radius cache first. The method letters follow the report; see the table in the [README](../README.md).
 
 ```bash
 python - <<'PYTHON'

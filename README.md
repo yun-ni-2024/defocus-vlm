@@ -2,174 +2,82 @@
 
 CSC2529 Computational Imaging (Fall 2026) course project. Yun Ni, Jing-Wei Chen.
 
-## 1. Verify the Reported Results
+A frozen vision-language model (Qwen2-VL-2B) reads random character strings in real defocused photographs of the Helsinki Deblur Challenge 2021 (HDC2021). The pipeline has two slots: slot 1 restores the photograph, slot 2 adapts the vision encoder. The five methods of the report fill them as follows.
 
-From the folder containing this README, view the saved test results for Methods A–E across 20 defocus steps (0–19). These commands display existing results without rerunning inference.
+| Report method | Slot 1 (deblur filter) | Slot 2 (vision encoder) | Evaluation config | Training config | Final checkpoint |
+|---|---|---|---|---|---|
+| (a) Frozen | none | original | `baseline_a` | none | none |
+| (b) Deconvolution | Wiener, ADMM-TV, DPIR or RAM | original | `b_wiener`, `b_admm_tv`, `b_dpir`, `b_ram` | none | none |
+| (c) Learned Wiener | learned Wiener | original | `d_text` | `train_d_text_2k` | `assets/d_text/params.json` (iteration 1500) |
+| (d) Adapted encoder | none | LoRA | `c_real_text` | `train_c_real_text_8k` | `assets/c_real_text/adapter/` (iteration 6000) |
+| (e) Hybrid | learned Wiener of (c) | LoRA trained on its output | `e1_ctext` | `train_e1_ctext` | `assets/e1_ctext/adapter/` (iteration 3000) |
 
-### Overall character accuracy
+File names in the repository predate the report's lettering: `d_*` is the Learned Wiener (c) and `c_*` the Adapted encoder (d). The ablations of the report use `train_d_pixel` and `train_d_feature` (training loss of the filter), `c_real` (feature distillation for the encoder), `e_cd_text` (chained parts) and `e2_ctext` (a new filter for the adapter of (d)).
 
-**Method A — Frozen Qwen**
+## 1. View the reported results
 
-```bash
-cat assets/results/baseline_a/summary.csv
-```
-
-**Method B — Wiener**
-
-```bash
-cat assets/results/b_wiener/summary.csv
-```
-
-**Method B — ADMM-TV**
+No download or GPU is needed. The final test run of every method is in `assets/results/<evaluation config>/` (`predictions.csv` holds every transcription). Its letter and digit accuracy per defocus step, as reported in the paper, is in `results/letters/` and `results/digits/`:
 
 ```bash
-cat assets/results/b_admm_tv/summary.csv
-```
-
-**Method B — DPIR**
-
-```bash
-cat assets/results/b_dpir/summary.csv
-```
-
-**Method B — RAM**
-
-```bash
-cat assets/results/b_ram/summary.csv
-```
-
-**Method C — Adapted encoder**
-
-```bash
-cat assets/results/c_real_text/summary.csv
-```
-
-**Method D — Learned Wiener**
-
-```bash
-cat assets/results/d_text/summary.csv
-```
-
-**Method E — Hybrid**
-
-```bash
-cat assets/results/e1_ctext/summary.csv
-```
-
-### Digit accuracy
-
-**Method A — Frozen Qwen**
-
-```bash
-cat results/digits/baseline_a.csv
-```
-
-**Method B — Wiener**
-
-```bash
-cat results/digits/b_wiener.csv
-```
-
-**Method B — ADMM-TV**
-
-```bash
-cat results/digits/b_admm_tv.csv
-```
-
-**Method B — DPIR**
-
-```bash
-cat results/digits/b_dpir.csv
-```
-
-**Method B — RAM**
-
-```bash
-cat results/digits/b_ram.csv
-```
-
-**Method C — Adapted encoder**
-
-```bash
-cat results/digits/c_real_text.csv
-```
-
-**Method D — Learned Wiener**
-
-```bash
+cat results/letters/d_text.csv
 cat results/digits/d_text.csv
 ```
 
-**Method E — Hybrid**
+Each file lists the mean accuracy of every step and, in the row `all`, of all test photographs (digits count only the 788 photographs that contain digits). The headline numbers of the report:
+
+| Method | Letters, all steps | Letters, step 19 | Digits, all steps | Digits, step 19 |
+|---|---|---|---|---|
+| (a) Frozen | 0.347 | 0.000 | 0.383 | 0.258 |
+| (b) Wiener | 0.826 | 0.177 | 0.877 | 0.238 |
+| (c) Learned Wiener | 0.909 | 0.564 | 0.947 | 0.610 |
+| (d) Adapted encoder | 0.920 | 0.585 | 0.312 | 0.000 |
+| (e) Hybrid | 0.981 | 0.896 | 0.827 | 0.290 |
+
+The tables are computed from the saved transcriptions by
 
 ```bash
-cat results/digits/e1_ctext.csv
+python results/score_classes.py assets/results/baseline_a assets/results/b_wiener assets/results/d_text assets/results/c_real_text assets/results/e1_ctext
 ```
 
-## 2. Rerun the Pipeline
+## 2. Rerun the evaluation
 
-From the extracted project folder, use Linux with Python 3.11 and an NVIDIA GPU with a driver compatible with PyTorch. The HDC2021 test set is about **13.3 GB to download and 16 GB after extraction**. Allow extra disk space for temporary archives, packages, and model weights. Section 1 shows how to view the saved results.
-
-### Download the dataset and set up the environment
-
-Follow the [local setup guide](docs/reproduce.md) to install dependencies, download HDC2021 and Qwen, and prepare any checkpoints or caches required by your method.
-
-### Run the evaluation
-
-**Method A — Frozen Qwen**
+Use Linux with Python 3.11 and an NVIDIA GPU with bfloat16 support. The HDC2021 test set is about **13.3 GB to download and 16 GB after extraction**; allow extra space for temporary archives, packages and model weights. Follow the [setup guide](docs/reproduce.md) to install the dependencies, download the test set and Qwen, and prepare the adapters and the radius cache. Then evaluate a method with its config:
 
 ```bash
-python scripts/evaluate.py configs/baseline_a.yaml
+python scripts/evaluate.py configs/baseline_a.yaml     # (a) Frozen
+python scripts/evaluate.py configs/b_wiener.yaml       # (b) Wiener; also b_admm_tv, b_dpir, b_ram
+python scripts/evaluate.py configs/d_text.yaml         # (c) Learned Wiener
+python scripts/evaluate.py configs/c_real_text.yaml    # (d) Adapted encoder
+python scripts/evaluate.py configs/e1_ctext.yaml       # (e) Hybrid
 ```
 
-**Method B — Wiener**
-
-```bash
-python scripts/evaluate.py configs/b_wiener.yaml
-```
-
-**Method B — ADMM-TV**
-
-```bash
-python scripts/evaluate.py configs/b_admm_tv.yaml
-```
-
-**Method B — DPIR**
-
-```bash
-python scripts/evaluate.py configs/b_dpir.yaml
-```
-
-**Method B — RAM**
-
-```bash
-python scripts/evaluate.py configs/b_ram.yaml
-```
-
-**Method C — Adapted encoder**
-
-```bash
-python scripts/evaluate.py configs/c_real_text.yaml
-```
-
-**Method D — Learned Wiener**
-
-```bash
-python scripts/evaluate.py configs/d_text.yaml
-```
-
-**Method E — Hybrid**
-
-```bash
-python scripts/evaluate.py configs/e1_ctext.yaml
-```
-
-### View letter and digit accuracy
-
-The evaluator reports overall character accuracy. To get separate letter and digit scores, copy the path printed after `run folder:` and use it in place of `/path/to/new/run`:
+Each run prints its folder (`run folder: ...`). Score its letters and digits with
 
 ```bash
 python results/score_classes.py "/path/to/new/run"
 ```
 
-Open [`results/letters/`](results/letters/) or [`results/digits/`](results/digits/) and look for the CSV named after your run folder.
+and open the CSV named after the run folder in `results/letters/` and `results/digits/`.
+
+## 3. Retrain the learned methods
+
+Training also needs the HDC2021 training set (about 50 GB) and the estimated radius of every training photograph, after the setup of Section 2:
+
+```bash
+python scripts/download_hdc.py train
+python scripts/estimate_radii.py train cache/radii_train_psf_backup.json --estimator psf_backup --workers 8
+```
+
+Each training run writes `$DEFOCUS_ROOT/runs/<config name>_<time>/` with `log.csv` (training loss and validation accuracy) and one checkpoint per validation; the report keeps the checkpoint with the best validation accuracy.
+
+```bash
+python scripts/train_wiener.py configs/train_d_text_2k.yaml        # (c): copy params/it<N>.json to assets/d_text/params.json
+python scripts/train_lora.py configs/train_c_real_text_8k.yaml     # (d): set model.lora in configs/c_real_text.yaml to adapters/it<N>
+python scripts/train_lora.py configs/train_e1_ctext.yaml           # (e): uses assets/d_text/params.json; set model.lora in configs/e1_ctext.yaml
+```
+
+On one RTX A4500 the filter trains in about 1.5 hours and each adapter in about 2 hours.
+
+## 4. Rebuild the report figures
+
+The scripts in `report/figs/` draw every figure of the report from `assets/` (run them from `report/`, e.g. `python figs/class_steps.py`). `teaser.py` and `dataset.py` also need the original photographs they show (folders set by `HDC_TEST` and `HDC_PAIRS`).
