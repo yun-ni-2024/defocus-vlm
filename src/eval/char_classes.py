@@ -1,19 +1,55 @@
-"""Which ground-truth characters a transcription got right, split into digits and letters.
+"""Letter and digit scores of transcriptions (the training set has no digits, the test set does).
 
-The evaluation's character accuracy (metrics.char_accuracy) is one number per image and cannot say
-which characters were missed. Here every ground-truth character is marked as read or not, so the
-recall of digits and of letters can be compared (the training set has no digits, the test set does).
+Main measure: the evaluation's character accuracy (metrics.char_accuracy) split by class.
+The ground truth and the prediction, with whitespace removed, are aligned by edit distance; every
+edit is charged to one class: a substituted or deleted character to the class of the ground-truth
+character, an inserted character to its own class (an inserted character that is neither a letter
+nor a digit, e.g. punctuation, is charged to neither). Per image and class:
 
-A character counts as read if it lies in a matching block of difflib.SequenceMatcher between the
-ground truth and the prediction, with whitespace removed from both (as in the evaluation). This is
-a different measure from the edit-distance accuracy, so the two are not directly comparable.
+    accuracy = max(0, 1 - errors of the class / ground-truth characters of the class)
+
+Letter errors plus digit errors plus inserted punctuation equal the edit distance of the evaluation,
+and a digit read as a letter counts only against digits. Images without digits have no digit accuracy.
+
+Secondary measure: recall, precision and F1 per class, from difflib matching blocks:
+
+    recall    = matched ground-truth characters / ground-truth characters
+    precision = matched predicted characters / predicted characters
+    F1        = 2 * recall * precision / (recall + precision)
+
+Recall alone can be raised by writing many characters of a class: under heavy blur the frozen VLM
+writes coordinate-like strings such as "(181,187),(807,484)", some of whose digits match by chance.
+Predicted characters that are not digits (letters and punctuation) count as letters.
 """
 import csv
 import difflib
 
+from rapidfuzz.distance import Levenshtein
+
 from src.eval.metrics import normalise
 
 CLASSES = ("digits", "letters")
+
+
+def match_masks(pred, truth):
+    """Mark each ground-truth and each predicted character as matched or not.
+
+    Args:
+        pred: the model's transcription.
+        truth: the correct transcription.
+
+    Returns:
+        (t, t_mask, p, p_mask): the ground truth and the prediction without whitespace, each with a
+        list of booleans of the same length, True where the character lies in a matched block.
+    """
+    t, p = normalise(truth), normalise(pred)
+    t_mask, p_mask = [False] * len(t), [False] * len(p)
+    # autojunk=False: with the default, frequent characters of long strings are ignored when matching
+    for block in difflib.SequenceMatcher(None, t, p, autojunk=False).get_matching_blocks():
+        for k in range(block.size):
+            t_mask[block.a + k] = True
+            p_mask[block.b + k] = True
+    return t, t_mask, p, p_mask
 
 
 def read_mask(pred, truth):
@@ -24,50 +60,83 @@ def read_mask(pred, truth):
         truth: the correct transcription.
 
     Returns:
-        (t, mask): the ground truth without whitespace, and a list of booleans of the same length,
-        True where that character lies in a block matched with the prediction.
+        (t, mask): the ground truth without whitespace and its matched flags (see match_masks()).
     """
-    t, p = normalise(truth), normalise(pred)
-    mask = [False] * len(t)
-    # autojunk=False: with the default, frequent characters of long strings are ignored when matching
-    for block in difflib.SequenceMatcher(None, t, p, autojunk=False).get_matching_blocks():
-        for i in range(block.a, block.a + block.size):
-            mask[i] = True
-    return t, mask
+    t, t_mask, _, _ = match_masks(pred, truth)
+    return t, t_mask
 
 
 def char_class(c):
-    """Class of one ground-truth character.
+    """Class of one character.
 
     Args:
         c: a single non-whitespace character.
 
     Returns:
-        "digits" for 0-9, otherwise "letters" (the HDC texts contain only letters and digits).
+        "digits" for 0-9, otherwise "letters" (the HDC texts contain only letters and digits;
+        punctuation in a prediction is counted with the letters).
     """
     return "digits" if c.isdigit() else "letters"
 
 
-def counts_per_step(predictions_csv):
-    """Count read and total ground-truth characters per step and class.
+def image_counts(pred, truth):
+    """Counts of one image, per class.
+
+    Args:
+        pred: the model's transcription.
+        truth: the correct transcription.
+
+    Returns:
+        Dict {class: [truth_matched, truth_total, pred_matched, pred_total]}.
+    """
+    t, t_mask, p, p_mask = match_masks(pred, truth)
+    out = {cls: [0, 0, 0, 0] for cls in CLASSES}
+    # ground-truth side: recall
+    for c, ok in zip(t, t_mask):
+        out[char_class(c)][0] += ok
+        out[char_class(c)][1] += 1
+    # prediction side: precision
+    for c, ok in zip(p, p_mask):
+        out[char_class(c)][2] += ok
+        out[char_class(c)][3] += 1
+    return out
+
+
+def counts_per_image(predictions_csv):
+    """Counts of each image of an evaluation run.
+
+    Needed for confidence intervals, which resample images rather than characters (the characters
+    of one image are not independent).
 
     Args:
         predictions_csv: path to the predictions.csv of an evaluation run (columns step, truth,
             prediction, ...).
 
     Returns:
-        Dict {(step, class): [read, total]} with integer steps.
+        List with one dict per image: {"step": int, "digits": [4 counts], "letters": [4 counts]},
+        counts as in image_counts().
+    """
+    with open(predictions_csv, encoding="utf-8", newline="") as f:
+        return [{"step": int(row["step"]), **image_counts(row["prediction"], row["truth"])}
+                for row in csv.DictReader(f)]
+
+
+def counts_per_step(predictions_csv):
+    """Counts per step and class.
+
+    Args:
+        predictions_csv: path to the predictions.csv of an evaluation run.
+
+    Returns:
+        Dict {(step, class): [truth_matched, truth_total, pred_matched, pred_total]}.
     """
     counts = {}
-    with open(predictions_csv, encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):
-            t, mask = read_mask(row["prediction"], row["truth"])
-            # add every ground-truth character to the counter of its step and class
-            for c, ok in zip(t, mask):
-                key = (int(row["step"]), char_class(c))
-                n = counts.setdefault(key, [0, 0])
-                n[0] += ok
-                n[1] += 1
+    for img in counts_per_image(predictions_csv):
+        for cls in CLASSES:
+            # add this image's four counters to those of its step
+            n = counts.setdefault((img["step"], cls), [0, 0, 0, 0])
+            for k in range(4):
+                n[k] += img[cls][k]
     return counts
 
 
@@ -79,13 +148,84 @@ def group_counts(counts, groups):
         groups: list of (first_step, last_step) pairs, both included.
 
     Returns:
-        Dict {((first, last), class): [read, total]}.
+        Dict {((first, last), class): [truth_matched, truth_total, pred_matched, pred_total]}.
     """
     out = {}
     for lo, hi in groups:
         for cls in CLASSES:
-            # sum the counters of all steps inside the group
-            read = sum(counts.get((s, cls), [0, 0])[0] for s in range(lo, hi + 1))
-            total = sum(counts.get((s, cls), [0, 0])[1] for s in range(lo, hi + 1))
-            out[((lo, hi), cls)] = [read, total]
+            # sum each of the four counters over all steps inside the group
+            out[((lo, hi), cls)] = [sum(counts.get((s, cls), [0, 0, 0, 0])[k] for s in range(lo, hi + 1))
+                                    for k in range(4)]
     return out
+
+
+def scores(n):
+    """Recall, precision and F1 from the four counters.
+
+    Args:
+        n: [truth_matched, truth_total, pred_matched, pred_total].
+
+    Returns:
+        (recall, precision, f1); recall is None without ground-truth characters, precision is 0
+        without predicted characters, f1 is 0 when recall and precision are both 0.
+    """
+    recall = n[0] / n[1] if n[1] else None
+    precision = n[2] / n[3] if n[3] else 0.0
+    if recall is None:
+        return None, precision, None
+    f1 = 2 * recall * precision / (recall + precision) if recall + precision else 0.0
+    return recall, precision, f1
+
+
+def class_accuracy(pred, truth):
+    """Character accuracy of one image, split into digits and letters.
+
+    Args:
+        pred: the model's transcription.
+        truth: the correct transcription.
+
+    Returns:
+        Dict {class: accuracy in [0, 1], or None when the ground truth has no character of the class}.
+    """
+    t, p = normalise(truth), normalise(pred)
+    errors = {cls: 0 for cls in CLASSES}
+    # one minimal alignment; each edit goes to the class of the character it concerns
+    for op in Levenshtein.editops(t, p):
+        c = p[op.dest_pos] if op.tag == "insert" else t[op.src_pos]
+        # inserted punctuation is neither a letter nor a digit (the ground truth has none)
+        if c.isalnum():
+            errors[char_class(c)] += 1
+    total = {cls: sum(char_class(c) == cls for c in t) for cls in CLASSES}
+    return {cls: max(0.0, 1.0 - errors[cls] / total[cls]) if total[cls] else None for cls in CLASSES}
+
+
+def accuracy_per_image(predictions_csv):
+    """Letter and digit accuracy of each image of an evaluation run.
+
+    Args:
+        predictions_csv: path to the predictions.csv of an evaluation run.
+
+    Returns:
+        List with one dict per image: {"step": int, "digits": float or None, "letters": float or None}.
+    """
+    with open(predictions_csv, encoding="utf-8", newline="") as f:
+        return [{"step": int(row["step"]), **class_accuracy(row["prediction"], row["truth"])}
+                for row in csv.DictReader(f)]
+
+
+def accuracy_per_step(images):
+    """Mean accuracy per step and class, as the evaluation averages its accuracy.
+
+    Args:
+        images: list from accuracy_per_image().
+
+    Returns:
+        Dict {(step, class): (mean accuracy, number of images with that class)}.
+    """
+    values = {}
+    for img in images:
+        for cls in CLASSES:
+            # images without characters of this class do not count for it
+            if img[cls] is not None:
+                values.setdefault((img["step"], cls), []).append(img[cls])
+    return {key: (sum(v) / len(v), len(v)) for key, v in values.items()}

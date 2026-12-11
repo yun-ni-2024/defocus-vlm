@@ -82,7 +82,7 @@ Rule: the checkpoint with the highest validation accuracy of the text-loss runs 
 
 Validation to test: method (d) 0.904 to 0.913, method (c) 0.885 to 0.802. A possible reason, not tested yet: the test set contains digits and the training set does not (entry of 2026-11-14); the adapted encoder of method (c) can learn what letters look like, the 136-parameter filter cannot.
 
-Evidence: `assets/d_text/training/<training config>/log.csv` for the text-loss runs; the pixel and feature runs and the audit table are in `runs/train_d_pixel_20261126-211036`, `runs/train_d_feature_20261126-202722`, `runs/train_d_feature_lr3e-3_20261126-215036` and `runs/audit_losses_20261126-230543.csv` under `DEFOCUS_ROOT` on the Runpod volume. The text-loss runs record commit `6e3b54b` with `dirty: true`; their code is that of commit `3485423` (checked by sha256). Reasoning and the full audit: `docs/d-loss-design.md`.
+Evidence: `assets/d_text/training/<training config>/log.csv` for the text-loss runs, `assets/d_pixel/training/train_d_pixel/` and `assets/d_feature/training/{train_d_feature,train_d_feature_lr3e-3}/` for the pixel and feature runs (copied from `runs/train_d_pixel_20261126-211036`, `runs/train_d_feature_20261126-202722`, `runs/train_d_feature_lr3e-3_20261126-215036` on the Runpod volume; commit `6e3b54b`, clean), and `assets/d_text/loss_audit.csv` for the audit table (from `runs/audit_losses_20261126-230543.csv`). The text-loss runs record commit `6e3b54b` with `dirty: true`; their code is that of commit `3485423` (checked by sha256). Reasoning and the full audit: `docs/d-loss-design.md`.
 
 ## 2026-11-27
 
@@ -120,21 +120,38 @@ Evidence: `assets/c_real_text/training/<training config>/log.csv`. The three 300
 
 ### Method (c) loses digits; method (d) does not
 
-This tests the possible reason given in the method (d) entry. About 14% of the test characters are digits; the training set has none (entry of 2026-11-14). Each ground-truth character was counted as read or not, separately for digits and letters:
+This tests the possible reason given in the method (d) entry. About 14% of the test characters are digits; the training set has none (entry of 2026-11-14). Mixing them hides the main effects, so results are read in two parts: **letters** to compare the methods, **digits** to see which methods generalise to characters never seen in training.
 
-| Test steps | Characters | (a) frozen | (c) feature | (c) text | (d) text |
-|---|---|---|---|---|---|
-| 0 to 4 | digits | 1.000 | 0.843 | 0.759 | 0.999 |
-| 0 to 4 | letters | 0.988 | 0.989 | 0.998 | 0.988 |
-| 5 to 14 | digits | 0.210 | 0.196 | 0.241 | 0.993 |
-| 5 to 14 | letters | 0.269 | 0.950 | 0.968 | 0.958 |
-| 15 to 19 | digits | 0.225 | 0.023 | 0.034 | 0.851 |
-| 15 to 19 | letters | 0.043 | 0.672 | 0.765 | 0.752 |
+Letter accuracy and digit accuracy split the evaluation's character accuracy in two. The ground truth and the prediction (whitespace removed) are aligned by edit distance, and every edit is charged to one class: a substituted or deleted character to the class of the ground-truth character, an inserted letter or digit to its own class (inserted punctuation to neither). Per image and class, accuracy = max(0, 1 - errors of the class / ground-truth characters of the class); per step, the images are averaged, as in the evaluation. A digit read as a letter counts only against digits.
 
-What the table shows:
+Letters:
 
-- Both versions of method (c) almost stop reading digits under blur, and even on nearly sharp photographs (steps 0 to 4) they read fewer digits than the frozen model. The text loss loses more digits there than feature distillation (0.759 against 0.843).
-- On letters, method (c) with the text loss is as good as method (d) or better (0.968 against 0.958 at steps 5 to 14, 0.765 against 0.752 at steps 15 to 19). Almost all of the test gap between (c) and (d) comes from digits.
-- Method (d) changes only the image (136 filter parameters) and leaves the VLM as it is, so it reads digits as well as letters. The adapted encoder of method (c) learns what the training characters look like and does not carry over to characters it never saw.
+| Test steps | (a) frozen | (c) feature | (c) text | (d) text |
+|---|---|---|---|---|
+| 0 to 5 | 0.975 | 0.986 | 0.998 | 0.984 |
+| 6 to 11 | 0.156 | 0.959 | 0.978 | 0.966 |
+| 12 to 14 | 0.032 | 0.904 | 0.932 | 0.927 |
+| 15 to 19 | 0.011 | 0.659 | 0.750 | 0.739 |
+| mean | 0.347 | 0.884 | 0.920 | 0.909 |
 
-How it was counted: `python scripts/char_classes.py --groups 0-4,5-14,15-19 assets/results/baseline_a assets/results/c_real assets/results/c_real_text assets/results/d_text` (`src/eval/char_classes.py`). It reads `predictions.csv` of each result folder and removes whitespace from the ground truth and the prediction; a ground-truth character counts as read if it lies in a matching block of Python's `difflib.SequenceMatcher(None, truth, prediction, autojunk=False)`. This is a different measure from the character accuracy of the evaluation (edit distance), so the numbers are not directly comparable with the tables above.
+Digits:
+
+| Test steps | (a) frozen | (c) feature | (c) text | (d) text |
+|---|---|---|---|---|
+| 0 to 5 | 0.993 | 0.752 | 0.687 | 0.998 |
+| 6 to 11 | 0.142 | 0.210 | 0.279 | 0.992 |
+| 12 to 14 | 0.005 | 0.096 | 0.089 | 0.979 |
+| 15 to 19 | 0.165 | 0.025 | 0.034 | 0.817 |
+| mean | 0.382 | 0.309 | 0.312 | 0.948 |
+
+What the tables show:
+
+- **Letters:** (c) with the text loss and (d) are close (0.920 and 0.909), (c) slightly ahead at every group of steps; whether this is beyond noise is not tested. Feature distillation is behind both, most at heavy blur.
+- **Digits:** both versions of (c) stop reading digits from step 6 on (0.03 to 0.28), and even on nearly sharp photographs (steps 0 to 5) they read fewer digits than the frozen model (0.69 and 0.75 against 0.99). (d) reads digits almost as well as letters (0.948).
+- They write letters where the digits are: at steps 5 to 14, 76% of the wrong letters written by (c) with the text loss stand where the ground truth has only digits (67% with feature distillation, 2% for (d)).
+- Method (d) changes only the image (136 filter parameters) and leaves the VLM as it is, so it reads digits as it did before. The adapted encoder of method (c) learns what the training characters look like and does not carry over to characters it never saw.
+- The digit accuracy of the frozen model at steps 15 to 19 (0.165) is chance: there it writes coordinate-like strings such as `(181,187),(807,484)`, and now and then one of their digits lines up with a ground-truth digit. Its letter accuracy there is 0.011.
+
+How it was counted: `python scripts/char_classes.py --groups 0-5,6-11,12-14,15-19,0-19 assets/results/baseline_a assets/results/c_real assets/results/c_real_text assets/results/d_text` (`src/eval/char_classes.py`). Figure: `python scripts/plot_char_classes.py` (`assets/figures/char_classes.pdf`). With `--f1`, the script gives recall, precision and F1 per class instead (difflib matching); these are kept as a secondary check. In F1, the letters (c) writes in place of digits lower its letter precision, so the digit failure leaks into the letter score; the accuracy split avoids this.
+
+Correction (same day): earlier versions of this entry used recall and then F1. The recall version did not penalise the frozen model's invented digits; the F1 version mixed the digit failure of (c) into its letter score and so put (d) ahead on letters. The accuracy split above replaces both.

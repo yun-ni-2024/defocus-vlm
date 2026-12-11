@@ -103,7 +103,9 @@ of characters, and whitespace (ignored by the metric).
 ## 6. Checking the losses before training (loss audit)
 
 `scripts/audit_losses.py` restores every validation photograph with three saved filters (the start,
-the end of the feature run, the end of the pixel run) and computes all three losses per image.
+the end of the feature run, the end of the pixel run) and computes all three losses per image
+(per-image table: `assets/d_text/loss_audit.csv`; training records of the feature and pixel runs:
+`assets/d_feature/training/`, `assets/d_pixel/training/`).
 
 Mean per filter (accuracy: higher is better; losses: lower is better):
 

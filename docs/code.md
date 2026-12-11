@@ -13,7 +13,12 @@ What each file does. How they fit together: `pipeline.md`.
 | `vlm/text_loss.py` | `TextLoss`: the cross-entropy of the correct transcription under the VLM (teacher forcing), for a restored image tensor (method (d)) or a PIL image (method (c) with the text loss). |
 | `eval/metrics.py` | `char_accuracy(pred, truth)`: 1 minus the edit distance divided by the length of the ground truth, clipped at 0. |
 | `eval/summary.py` | `summarise(rows)` averages the scores of each step and adds a bootstrap 95% confidence interval; `write_summary` saves it as CSV. |
-| `eval/char_classes.py` | Marks each ground-truth character as read or not (`read_mask`) and counts the recall of digits and of letters per step (`counts_per_step`, `group_counts`). |
+| `eval/char_classes.py` | Letter and digit scores: the character accuracy split by class (`class_accuracy`, `accuracy_per_image`, `accuracy_per_step`), and recall, precision and F1 per class as a secondary check (`match_masks`, `counts_per_image`, `counts_per_step`, `group_counts`, `scores`). |
+| `plot/style.py` | Shared look of all figures: each method's label, colour, marker and line style (`METHODS`, `REFERENCE`; colour by family), the method lists of the figures (`MAIN`, `ALL`), and matplotlib defaults (`apply`). |
+| `plot/char_classes.py` | Letter and digit accuracy (or F1, recall, precision) per blur step with bootstrap 95% intervals: `draw_panel` draws one class into an axis (used by `plot/main.py`), `draw` both classes side by side. |
+| `plot/main.py` | The two main figures: letter accuracy and digit accuracy per blur step for the methods of `style.MAIN`. |
+| `plot/scatter.py` | Letter against digit accuracy, each method as a path through four groups of blur steps. |
+| `plot/filter.py` | What the filter of method (d) learned: the map of K(u, r) / K0 and the fraction of each frequency recovered, T(u), against the ordinary Wiener filter. |
 | `restore/__init__.py` | Slot 1. `build_restorer(cfg)` loads the method named in the config's `restore` section from `src/restore/<name>.py`, or returns None for an empty slot. |
 | `restore/identity.py` | A restorer that returns the image unchanged, used to check that the slot itself changes nothing. |
 | `restore/learned_wiener.py` | Slot 1 for method (d): loads a trained filter (`params/it<N>.json`), estimates the radius of each photograph and deconvolves it with `frontend/wiener.py`. |
@@ -38,7 +43,9 @@ What each file does. How they fit together: `pipeline.md`.
 | `train_wiener.py` | Trains the learnable Wiener filter of method (d) from a training config and writes the run folder (`log.csv`, `val/`, `params/`). |
 | `check_frontend.py` | Runs the method (d) checks of `frontend/checks.py`. |
 | `audit_losses.py` | For saved method (d) filters, computes the pixel, feature and text losses of every validation photograph and reports how well each agrees with reading accuracy. |
-| `char_classes.py` | Prints the recall of digits and of letters for result folders, per step or per group of steps (`--groups 0-4,5-14,15-19`). No GPU needed. |
+| `char_classes.py` | Prints letter and digit accuracy (or with `--f1` recall, precision and F1) for result folders, per step or per group of steps (`--groups 0-5,6-11,12-14,15-19`). No GPU needed. |
+| `plot_char_classes.py` | Draws the letters/digits figure from `assets/results/` into `assets/figures/` (`--metric` accuracy, f1, recall or precision). No GPU needed. |
+| `plot_main.py`, `plot_scatter.py`, `plot_filter.py` | Draw the figures of `plot/main.py`, `plot/scatter.py` and `plot/filter.py` into `assets/figures/`. No GPU needed. |
 
 ## `configs/`: one file per experiment
 
@@ -54,7 +61,7 @@ What each file does. How they fit together: `pipeline.md`.
 | `train_e1_cfeature.yaml`, `train_e1_ctext.yaml` | Training of E1: a new adapter on the output of the fixed (d) filter, otherwise as the chosen (c) run with feature distillation or the text loss. |
 | `train_e2_cfeature.yaml`, `train_e2_ctext.yaml` | Training of E2: a new filter through the VLM with the fixed adapter of `c_real.yaml` or `c_real_text.yaml`, otherwise as `train_d_text_2k.yaml`. |
 | `train_d_text.yaml`, `train_d_text_2k.yaml` | Training of method (d) with the text loss, 8 pairs per step (4 batches accumulated), 500 and 2000 steps. |
-| `d_feature.yaml`, `d_pixel.yaml` | Evaluation of method (d): `baseline_a.yaml` with slot 1 set to the trained filter in `assets/d_<loss>/params.json`. |
+| `d_feature.yaml`, `d_pixel.yaml` | Evaluation of method (d) with the feature and the pixel loss, written before training; never run, since both losses lowered the validation accuracy (no `params.json`; training records in `assets/d_<loss>/training/`). |
 
 ## `slurm/`: job templates
 
