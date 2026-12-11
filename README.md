@@ -28,8 +28,7 @@ The ablations of the report use `train_d_pixel` and `train_d_feature` (training 
 │   ├── restore/            slot 1 at test time: identity, Wiener, ADMM-TV, DPIR, RAM, trained Wiener filter
 │   ├── frontend/           the learnable Wiener filter of (c) and its training loop
 │   ├── adapt/              LoRA on the vision encoder for (d) and (e), text loss or feature distillation
-│   ├── psf_backup/         blind disc-radius estimate from the power spectrum, used by (c) and (e)
-│   ├── psf/                the same estimate with an edge refinement for light blur, used by (b); calibration
+│   ├── psf/                blind disc-radius estimate (with an edge refinement for light blur, used by (b)) and calibration
 │   ├── eval/               character accuracy, letter and digit accuracy, per-step bootstrap intervals
 │   ├── plot/               one script per report figure (figNN_*.py), saving to assets/figures/
 │   └── utils/              configs and run folders: each run records its config, commit and machine
@@ -38,9 +37,9 @@ The ablations of the report use `train_d_pixel` and `train_d_feature` (training 
 ├── assets/
 │   ├── <config>/           final checkpoint of a trained method and its training records
 │   ├── results/<config>/   final test run of every method: transcriptions and per-step accuracy
+│   ├── scores/             letter and digit accuracy per step of the reported methods
 │   ├── figures/            every figure of the report as PDF, PNG and SVG, and Table 2
 │   └── inputs/             image inputs of the figure scripts
-├── results/                letter and digit accuracy per step of the reported methods, and the script for it
 ├── slurm/, runpod/         job templates for the CSLab cluster and Runpod GPU pods
 ├── requirements.txt        pinned Python packages
 └── README.md
@@ -134,11 +133,11 @@ python scripts/estimate_radii.py test cache/radii_test_psf_backup.json --estimat
 
 ### 1. View the reported results
 
-No download or GPU is needed. The final test run of every method is in `assets/results/<evaluation config>/` (`predictions.csv` holds every transcription). Its letter and digit accuracy per defocus step, as reported in the paper, is in `results/letters/` and `results/digits/`:
+No download or GPU is needed. The final test run of every method is in `assets/results/<evaluation config>/` (`predictions.csv` holds every transcription). Its letter and digit accuracy per defocus step, as reported in the paper, is in `assets/scores/letters/` and `assets/scores/digits/`:
 
 ```bash
-cat results/letters/d_text.csv
-cat results/digits/d_text.csv
+cat assets/scores/letters/d_text.csv
+cat assets/scores/digits/d_text.csv
 ```
 
 Each file lists the mean accuracy of every step and, in the row `all`, of all test photographs (digits count only the 788 photographs that contain digits). The headline numbers of the report:
@@ -154,7 +153,7 @@ Each file lists the mean accuracy of every step and, in the row `all`, of all te
 The tables are computed from the saved transcriptions by
 
 ```bash
-python results/score_classes.py assets/results/baseline_a assets/results/b_wiener assets/results/d_text assets/results/c_real_text assets/results/e1_ctext
+python scripts/score_classes.py assets/results/baseline_a assets/results/b_wiener assets/results/d_text assets/results/c_real_text assets/results/e1_ctext
 ```
 
 ### 2. Rerun the evaluation
@@ -178,10 +177,10 @@ Each run writes `$DEFOCUS_ROOT/runs/<config name>_<time>/` and prints it (`run f
 The runs saved in `assets/results/` are such folders. Score a run's letters and digits with
 
 ```bash
-python results/score_classes.py "/path/to/new/run"
+python scripts/score_classes.py "/path/to/new/run"
 ```
 
-and open the CSV named after the run folder in `results/letters/` and `results/digits/`.
+and open the CSV named after the run folder in `assets/scores/letters/` and `assets/scores/digits/`.
 
 ### 3. Retrain the learned methods
 
