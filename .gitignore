@@ -8,8 +8,6 @@
 *.pth
 *.ckpt
 *.safetensors
-# except the adapters copied into assets/
-!assets/*/adapter/*.safetensors
 *.bin
 *.tif
 *.tiff

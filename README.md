@@ -11,8 +11,8 @@ A frozen vision-language model (Qwen2-VL-2B) reads random character strings in r
 | (a) Frozen | none | original | `baseline_a` | none | none |
 | (b) Deconvolution | Wiener, ADMM-TV, DPIR or RAM | original | `b_wiener`, `b_admm_tv`, `b_dpir`, `b_ram` | none | none |
 | (c) Learned Wiener | learned Wiener | original | `d_text` | `train_d_text_2k` | `assets/d_text/params.json` |
-| (d) Adapted encoder | none | LoRA | `c_real_text` | `train_c_real_text_8k` | `assets/c_real_text/adapter/` |
-| (e) Hybrid | learned Wiener of (c) | LoRA trained on its output | `e1_ctext` | `train_e1_ctext` | `assets/e1_ctext/adapter/` |
+| (d) Adapted encoder | none | LoRA | `c_real_text` | `train_c_real_text_8k` | not included |
+| (e) Hybrid | learned Wiener of (c) | LoRA trained on its output | `e1_ctext` | `train_e1_ctext` | not included |
 
 **Note:** in file names, `d_*` is method (c) and `c_*` is method (d) since we swapped their order in the final report.
 
@@ -35,7 +35,7 @@ Ablations: `train_d_pixel` and `train_d_feature` (filter loss), `c_real` (encode
 ├── scripts/                command-line entry points
 ├── configs/                one YAML file per run
 ├── assets/
-│   ├── <config>/           trained weights and training logs
+│   ├── <config>/           training logs, and the trained filters
 │   ├── results/<config>/   test transcriptions of each method
 │   ├── scores/             letter and digit accuracy per step
 │   ├── figures/            report figures (PDF, PNG, SVG) and Table 2
@@ -91,17 +91,7 @@ hf download Qwen/Qwen2-VL-2B-Instruct --revision 895c3a49bc3fa70a340399125c650a4
     --local-dir "$DEFOCUS_ROOT/models/Qwen2-VL-2B-Instruct"
 ```
 
-**3. Copy the adapters of (d) and (e)** to where their configs expect them.
-
-```bash
-D="$DEFOCUS_ROOT/runs/train_c_real_text_8k_20261127-060912/adapters/it6000"
-E="$DEFOCUS_ROOT/runs/train_e1_ctext_20261127-204300/adapters/it3000"
-mkdir -p "$D" "$E"
-cp assets/c_real_text/adapter/* "$D"
-cp assets/e1_ctext/adapter/* "$E"
-```
-
-**4. Estimate the blur radius of every test photograph,** used by (c) and (e).
+**3. Estimate the blur radius of every test photograph,** used by (c) and (e).
 
 ```bash
 python scripts/estimate_radii.py test cache/radii_test_psf_backup.json --estimator psf_backup --workers 4
@@ -133,7 +123,7 @@ python scripts/score_classes.py assets/results/d_text
 python scripts/evaluate.py configs/d_text.yaml
 ```
 
-The configs of all methods are listed in [Methods](#methods). Each run writes its transcriptions (`predictions.csv`) and accuracy per step (`summary.csv`) to `$DEFOCUS_ROOT/runs/<config>_<time>/`. Pass that folder to `scripts/score_classes.py` for the letter and digit accuracy.
+The configs of all methods are listed in [Methods](#methods). The adapters of (d) and (e) are not included because of their size, so [retrain](#3-retrain-the-learned-methods) them first. Each run writes its transcriptions (`predictions.csv`) and accuracy per step (`summary.csv`) to `$DEFOCUS_ROOT/runs/<config>_<time>/`. Pass that folder to `scripts/score_classes.py` for the letter and digit accuracy.
 
 ### 3. Retrain the learned methods
 

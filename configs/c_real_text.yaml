@@ -1,5 +1,5 @@
 # c_real_text, method (d): the VLM with the adapter trained with the text loss (train_c_real_text_8k,
-# iteration 6000, best validation accuracy; copy in assets/c_real_text/adapter). Result in assets/results/c_real_text/.
+# iteration 6000, best validation accuracy). Result in assets/results/c_real_text/.
 name: c_real_text
 
 model:

@@ -1,5 +1,5 @@
 # c_real, method (d) ablation: the VLM with the adapter trained by feature distillation (train_c_real_lr5e-4_8k,
-# iteration 7000, best validation accuracy; copy in assets/c_real/adapter). Result in assets/results/c_real/.
+# iteration 7000, best validation accuracy). Result in assets/results/c_real/.
 name: c_real
 
 model:

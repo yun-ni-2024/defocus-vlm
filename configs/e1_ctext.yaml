@@ -1,5 +1,5 @@
 # e1_ctext, method (e): the filter of d_text (slot 1), then the VLM with the adapter trained with the text loss
-# on that filter's output (train_e1_ctext, iteration 3000; copy in assets/e1_ctext/adapter). Result in assets/results/e1_ctext/.
+# on that filter's output (train_e1_ctext, iteration 3000). Result in assets/results/e1_ctext/.
 name: e1_ctext
 
 model:
@@ -9,7 +9,7 @@ model:
   max_pixels: 351232                  # 448 * 28 * 28
   max_new_tokens: 48
   prompt: "Transcribe the text in this image exactly as written. Output only the text, one line per line of text."
-  lora: runs/train_e1_ctext_20261127-204300/adapters/it3000   # slot 2, relative to DEFOCUS_ROOT (copy in assets/e1_ctext/adapter)
+  lora: runs/train_e1_ctext_20261127-204300/adapters/it3000   # slot 2, relative to DEFOCUS_ROOT
 
 restore:                              # slot 1: the trained filter (src/restore/learned_wiener.py)
   name: learned_wiener

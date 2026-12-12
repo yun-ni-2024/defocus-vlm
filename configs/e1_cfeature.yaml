@@ -1,5 +1,5 @@
 # e1_cfeature, method (e) ablation: as e1_ctext, but the adapter is trained by feature distillation
-# (train_e1_cfeature, iteration 4000; copy in assets/e1_cfeature/adapter). Result in assets/results/e1_cfeature/.
+# (train_e1_cfeature, iteration 4000). Result in assets/results/e1_cfeature/.
 name: e1_cfeature
 
 model:
@@ -9,7 +9,7 @@ model:
   max_pixels: 351232                  # 448 * 28 * 28
   max_new_tokens: 48
   prompt: "Transcribe the text in this image exactly as written. Output only the text, one line per line of text."
-  lora: runs/train_e1_cfeature_20261127-204354/adapters/it4000   # slot 2, relative to DEFOCUS_ROOT (copy in assets/e1_cfeature/adapter)
+  lora: runs/train_e1_cfeature_20261127-204354/adapters/it4000   # slot 2, relative to DEFOCUS_ROOT
 
 restore:                              # slot 1: the trained filter (src/restore/learned_wiener.py)
   name: learned_wiener
