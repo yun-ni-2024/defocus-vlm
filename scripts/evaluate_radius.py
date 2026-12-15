@@ -26,6 +26,19 @@ METHODS = {
 
 
 def run(output, split, limit, exclude_first, check_repeat):
+    """Estimate the radius of training photographs with every method and compare with the calibration.
+
+    Writes estimates.csv (one row per photograph and method) and summary.json (errors and run times per
+    step and method) into the output folder.
+
+    Args:
+        output: output folder (Path), created if needed.
+        split: "val" for the sample numbers divisible by 10, "dev" for all others.
+        limit: photographs per step and font, or None for all.
+        exclude_first: number of photographs to skip at the start of each step and font.
+        check_repeat: if True, also check that two estimates of the same photograph agree exactly.
+    """
+    # the calibrated radius of each step is the reference; group the photographs by step and font
     radii = json.loads((REPO / "assets/radius_table.json").read_text())["radius"]
     samples = [s for s in train_samples() if (s.number % 10 == 0) == (split == "val")]
     groups = {}
@@ -58,6 +71,7 @@ def run(output, split, limit, exclude_first, check_repeat):
             f.flush()
             print(f"step {step:2d} {font}: {len(selected)} images", flush=True)
 
+    # errors against the reference and run times, per step and method
     summary = []
     for step in sorted({row[0] for row in rows}):
         for name in METHODS:
@@ -82,6 +96,7 @@ def run(output, split, limit, exclude_first, check_repeat):
 
 
 def main():
+    """Read the command line, check the limits and run the comparison."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--split", choices=("dev", "val"), default="val")
