@@ -4,6 +4,14 @@ from PIL import Image
 
 
 def read_tiff(path):
+    """Read a greyscale TIFF without rescaling.
+
+    Args:
+        path: TIFF file.
+
+    Returns:
+        2-D float64 array of the stored pixel values.
+    """
     with Image.open(path) as image:
         return np.asarray(image, dtype=np.float64)
 
@@ -54,6 +62,16 @@ def fit_line(photo, axis, sharp=None, fixed_radius=None):
     energy = float(residual @ residual)
 
     def search(radii, centres):
+        """Find the disc radius and line centre whose blurred line fits the profile best.
+
+        Args:
+            radii: candidate radii in pixels.
+            centres: candidate centres, as offsets from the initial guess in pixels.
+
+        Returns:
+            (error, radius, centre) with the smallest squared error left after fitting the line's
+            darkness and a smooth background.
+        """
         distances = position[None, :] - centres[:, None]
         best = (float("inf"), 0.0, 0.0)
         for radius in radii:
