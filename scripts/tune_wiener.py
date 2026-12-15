@@ -9,6 +9,12 @@ DEFAULT_GRID = (0.0003, 0.001, 0.003, 0.01)
 
 
 def main():
+    """Write one evaluation config per regularisation strength, on training photographs only.
+
+    Phases: "smoke" uses sample 1 of steps 0, 7 and 19; "sweep" sample 1 of every step (40 photographs
+    over both fonts); "confirm" samples 2 to 4 of every step (120 photographs), for the shortlisted
+    values given with --regularization.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("smoke", "sweep", "confirm"))
     parser.add_argument("output", type=Path)
@@ -27,6 +33,7 @@ def main():
     if any(not 0 < value < float("inf") for value in values):
         parser.error("--regularization values must be finite and positive")
 
+    # start from the method's final config and change only the strength and the photographs
     experiment = "b_wiener" if args.radius == "estimated" else "b_wiener_calibrated"
     template = REPO / "configs" / f"{experiment}.yaml"
     args.output.mkdir(parents=True, exist_ok=True)
@@ -45,6 +52,7 @@ def main():
         path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
         print(path)
 
+    # the same photographs without restoration, for comparison
     if args.include_baseline:
         config["name"] = f"{experiment}_{args.phase}_baseline"
         config["restore"] = None
