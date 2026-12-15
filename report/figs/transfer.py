@@ -73,7 +73,8 @@ def learned_k(params, r_hat, u):
     log_k, log_s = np.array(params["log_k"]), np.array(params["log_scale"])
 
     def weights(r):
-        # linear interpolation weights over the radius bins, in log r, clamped to the outer bins
+        """Linear interpolation weights over the radius bins, in log r, clamped to the outer bins."""
+        # upper neighbour of r among the bins, then the share of each of the two neighbours
         lr = np.clip(np.log(r), bins[0], bins[-1])
         hi = int(np.clip(np.searchsorted(bins, lr), 1, len(bins) - 1))
         a = (lr - bins[hi - 1]) / (bins[hi] - bins[hi - 1])
