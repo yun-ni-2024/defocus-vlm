@@ -89,6 +89,7 @@ def build(
         table = json.loads((REPO / "assets/radius_table.json").read_text())["radius"]
 
     def restore(a, sample):
+        """Deconvolve one photograph; the sample's step is read only for the calibrated radius."""
         r = estimate_radius(a) if table is None else float(table[str(sample.step)])
         return deconvolve(a, r, denoiser, device, schedule, tile_size, halo)
 
