@@ -20,12 +20,12 @@ import numpy as np
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
 from src.plot import style
-from src.plot.char_classes import accuracy_with_ci, load_images, spread_labels
+from src.plot.char_classes import accuracy_with_ci, load_images
 
 # result folder -> (name in the legend, label at the end of the line, colour, marker, filled marker,
-# line style). Styled after a systems-paper figure set (assets/routepruner.pdf): muted colours of the
-# poster table's hues, a different dash pattern per method so lines stay apart in grey print, small
-# markers (hollow for baselines, filled for learned methods), legend in a thin box, no line-end labels.
+# line style). Muted colours of the poster table's hues, a different dash pattern per method so lines
+# stay apart in grey print, small markers (hollow for baselines, filled for learned methods), legend in
+# a thin box, no line-end labels.
 POSTER = {
     "baseline_a": ("(a) Frozen VLM", "(a)", "#4a4a4a", "o", False, (0, (1.5, 1.5))),
     "b_wiener": ("(b) Wiener", "(b)", "#3a6ea5", "v", False, (0, (5, 2))),
@@ -33,11 +33,11 @@ POSTER = {
     "d_text": ("(d) Learned Wiener", "(d)", "#c08a12", "D", True, "-"),
     "e1_ctext": ("(e) Hybrid", "(e)", "#b2302f", "o", True, "-"),
 }
+# method letter -> its colour, for the method labels in the takeaways
+METHOD_COLOURS = {v[1].strip("()"): v[2] for v in POSTER.values()}
 # Figure 2, the third panel: the deconvolution methods of (b), scored on all characters (the evaluation's
 # own score, as in David's Method B write-up). Wiener keeps its Figure 1 look; the other three get muted
 # colours of other hues. Same tuple layout as POSTER.
-# method letter -> its colour, for the method labels in the takeaways
-METHOD_COLOURS = {v[1].strip("()"): v[2] for v in POSTER.values()}
 DECONV = {
     "b_wiener": ("Wiener", "", "#3a6ea5", "v", True, "-"),
     "b_dpir": ("DPIR", "", "#7a5ea8", "s", False, (0, (5, 2))),
