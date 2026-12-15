@@ -19,10 +19,27 @@ MIN_PAIRED_GAIN = 0.002
 
 
 def digest(path):
+    """Hash a file, to recognise calibration photographs stored twice.
+
+    Args:
+        path: Path of the file.
+
+    Returns:
+        SHA-256 digest of its content (bytes).
+    """
     return hashlib.sha256(path.read_bytes()).digest()
 
 
 def summarize(fits):
+    """Combine the radii fitted to several line targets into one.
+
+    Args:
+        fits: list of fit_line() results.
+
+    Returns:
+        Median radius in pixels over the fits that explain enough of the line and stay below the
+        search limit; over all fits if none qualifies.
+    """
     usable = [
         fit["radius"] for fit in fits
         if fit["explained_fraction"] >= MIN_LINE_FIT and fit["radius"] < 280
@@ -31,6 +48,21 @@ def summarize(fits):
 
 
 def measure_step(root, step):
+    """Calibrate the disc radius of one defocus step and check it on held-out targets.
+
+    Two ways of fitting the line targets compete: from the blurred photograph alone, and with the line's
+    finite width taken from the sharp camera. The second is used only if it explains held-out lines
+    better by at least MIN_PAIRED_GAIN.
+
+    Args:
+        root: HDC2021 folder containing train/.
+        step: defocus step, 0 to 19.
+
+    Returns:
+        Dict with the radius in pixels, the chosen way of fitting, the held-out scores, a confidence
+        label with the reasons for lowering it, and the individual line and dot fits.
+    """
+    # fit every distinct line target both ways; files identical in both font folders are fitted once
     targets, dots, seen_lines, seen_dots = [], [], {}, set()
     for font in ("Times", "Verdana"):
         folder = root / "train" / f"step{step}" / font
@@ -68,6 +100,7 @@ def measure_step(root, step):
             fold[variant] = {"radius": radius, "explained_fraction": fit["explained_fraction"]}
         folds.append(fold)
 
+    # choose the way of fitting by its mean held-out score, then refit on all targets
     scores = {
         name: float(np.mean([fold[name]["explained_fraction"] for fold in folds]))
         for name in variants
@@ -78,6 +111,7 @@ def measure_step(root, step):
     radius = full_radii[selected]
     line_radii = [t[selected]["radius"] for t in targets]
     spread = float(np.ptp(line_radii))
+    # note everything that makes the radius less trustworthy
     flags = []
     if spread > max(4.0, 0.15 * radius):
         flags.append("line_estimates_disagree")
@@ -86,6 +120,7 @@ def measure_step(root, step):
     if radius < 10 and selected == CAM02_ONLY:
         flags.append("finite_line_width_not_corrected")
 
+    # independent check on the dot target: the radius should beat one 30% smaller and one 30% larger
     dot_checks = []
     for font, path, indices in dots:
         x = targets[indices["LSF_Y"]][selected]["centre"]
@@ -111,11 +146,18 @@ def measure_step(root, step):
 
 
 def write_json(path, data):
+    """Write data as indented JSON, creating the folder if needed.
+
+    Args:
+        path: output Path.
+        data: JSON-serialisable object without NaN or infinity.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
 def main():
+    """Calibrate all 20 steps and write the radius table and the validation details."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, required=True, help="HDC2021 directory containing train/")
     parser.add_argument("--output", type=Path, default=REPO / "assets/radius_table.json")
