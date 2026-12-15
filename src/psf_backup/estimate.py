@@ -299,6 +299,7 @@ def search(spec, p, ref=None):
     def best(method):
         """Coarse search on a geometric grid (1 % steps), then a fine one around the best radius."""
         def score(radii):
+            """Misfit of every candidate radius under the chosen method; lower is better."""
             if method == "reference":
                 return score_reference(rho, logp, count, ref, radii, p["rho_min_bins"])
             return score_radii(rho, logp, count, radii, p["eta"], p["degree"], p["snr"], p["rho_min_bins"])[0]
